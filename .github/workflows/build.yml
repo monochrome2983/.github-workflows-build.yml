@@ -32,19 +32,115 @@ jobs:
       - name: Initialize Capacitor 6 Android Project
         run: |
           echo '{"name":"meray","version":"1.0.0"}' > package.json
-          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/filesystem@6 @capacitor/preferences@6 capacitor-music-controls-plugin-v3 --legacy-peer-deps
+          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/filesystem@6 @capacitor/preferences@6 --legacy-peer-deps
           npx cap init "Meray" "com.monochrome.meray" --web-dir www
           npx cap add android
           npx cap sync android
 
-      - name: Configure Android Permissions & Media Notification Service
+      - name: Configure Android Permissions & Native Media Notification
         run: |
           MANIFEST="android/app/src/main/AndroidManifest.xml"
-          sed -i 's/<application/<uses-permission android:name="android.permission.FOREGROUND_SERVICE" \/>\n    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" \/>\n    <uses-permission android:name="android.permission.WAKE_LOCK" \/>\n    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" \/>\n    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" \/>\n    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" \/>\n    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" \/>\n    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" \/>\n    <application/' $MANIFEST
-          sed -i 's/<\/application>/    <service android:name="com.homerours.musiccontrols.MusicControlsNotificationKiller" android:foregroundServiceType="mediaPlayback" android:exported="false" \/>\n    <\/application>/' $MANIFEST
+          sed -i 's/<application/<uses-permission android:name="android.permission.WAKE_LOCK" \/>\n    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" \/>\n    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" \/>\n    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" \/>\n    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" \/>\n    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" \/>\n    <application/' $MANIFEST
 
           MAIN_ACT=$(find android/app/src/main/java -name "MainActivity.java" | head -n 1)
-          sed -i 's/super.onCreate(savedInstanceState);/super.onCreate(savedInstanceState);\n        if (android.os.Build.VERSION.SDK_INT >= 33) { requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 1001); }/' "$MAIN_ACT"
+          cat << 'EOF' > "$MAIN_ACT"
+          package com.monochrome.meray;
+
+          import android.app.Notification;
+          import android.app.NotificationChannel;
+          import android.app.NotificationManager;
+          import android.app.PendingIntent;
+          import android.content.BroadcastReceiver;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.content.IntentFilter;
+          import android.os.Build;
+          import android.os.Bundle;
+          import android.webkit.JavascriptInterface;
+          import com.getcapacitor.BridgeActivity;
+
+          public class MainActivity extends BridgeActivity {
+              private static final String CHANNEL_ID = "meray_playback_channel";
+              private static final int NOTIF_ID = 7701;
+
+              private final BroadcastReceiver mediaReceiver = new BroadcastReceiver() {
+                  @Override
+                  public void onReceive(Context context, Intent intent) {
+                      String act = intent.getAction();
+                      if (act == null || getBridge() == null) return;
+                      if ("MERAY_PREV".equals(act)) getBridge().eval("window.merayMediaCmd && window.merayMediaCmd('prev')", null);
+                      else if ("MERAY_TOGGLE".equals(act)) getBridge().eval("window.merayMediaCmd && window.merayMediaCmd('toggle')", null);
+                      else if ("MERAY_NEXT".equals(act)) getBridge().eval("window.merayMediaCmd && window.merayMediaCmd('next')", null);
+                  }
+              };
+
+              @Override
+              public void onCreate(Bundle savedInstanceState) {
+                  super.onCreate(savedInstanceState);
+                  if (Build.VERSION.SDK_INT >= 33) {
+                      requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 1001);
+                  }
+                  if (Build.VERSION.SDK_INT >= 26) {
+                      NotificationChannel ch = new NotificationChannel(CHANNEL_ID, "Meray Player", NotificationManager.IMPORTANCE_LOW);
+                      ch.setShowBadge(false);
+                      NotificationManager nm = getSystemService(NotificationManager.class);
+                      if (nm != null) nm.createNotificationChannel(ch);
+                  }
+                  IntentFilter filter = new IntentFilter();
+                  filter.addAction("MERAY_PREV");
+                  filter.addAction("MERAY_TOGGLE");
+                  filter.addAction("MERAY_NEXT");
+                  if (Build.VERSION.SDK_INT >= 33) {
+                      registerReceiver(mediaReceiver, filter, Context.RECEIVER_EXPORTED);
+                  } else {
+                      registerReceiver(mediaReceiver, filter);
+                  }
+                  if (getBridge() != null && getBridge().getWebView() != null) {
+                      getBridge().getWebView().addJavascriptInterface(new Object() {
+                          @JavascriptInterface
+                          public void update(final String title, final String statusArtist, final boolean isPlaying) {
+                              runOnUiThread(() -> showMediaNotif(title, statusArtist, isPlaying));
+                          }
+                      }, "MerayNativeNotif");
+                  }
+              }
+
+              private void showMediaNotif(String title, String statusArtist, boolean isPlaying) {
+                  NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+                  if (nm == null) return;
+                  Intent openApp = new Intent(this, MainActivity.class);
+                  openApp.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                  PendingIntent contentPi = PendingIntent.getActivity(this, 0, openApp, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+
+                  PendingIntent prevPi = PendingIntent.getBroadcast(this, 1, new Intent("MERAY_PREV").setPackage(getPackageName()), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+                  PendingIntent togglePi = PendingIntent.getBroadcast(this, 2, new Intent("MERAY_TOGGLE").setPackage(getPackageName()), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+                  PendingIntent nextPi = PendingIntent.getBroadcast(this, 3, new Intent("MERAY_NEXT").setPackage(getPackageName()), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+
+                  Notification.Builder b = Build.VERSION.SDK_INT >= 26
+                          ? new Notification.Builder(this, CHANNEL_ID)
+                          : new Notification.Builder(this);
+
+                  b.setSmallIcon(android.R.drawable.ic_media_play)
+                   .setContentTitle(title)
+                   .setContentText(statusArtist)
+                   .setContentIntent(contentPi)
+                   .setOngoing(isPlaying)
+                   .setOnlyAlertOnce(true)
+                   .addAction(new Notification.Action.Builder(android.R.drawable.ic_media_previous, "Prev", prevPi).build())
+                   .addAction(new Notification.Action.Builder(isPlaying ? android.R.drawable.ic_media_pause : android.R.drawable.ic_media_play, isPlaying ? "Pause" : "Play", togglePi).build())
+                   .addAction(new Notification.Action.Builder(android.R.drawable.ic_media_next, "Next", nextPi).build())
+                   .setStyle(new Notification.MediaStyle().setShowActionsInCompactView(0, 1, 2));
+
+                  nm.notify(NOTIF_ID, b.build());
+              }
+
+              @Override
+              public void onDestroy() {
+                  try { unregisterReceiver(mediaReceiver); } catch (Exception ignored) {}
+                  super.onDestroy();
+              }
+          }
+          EOF
 
       - name: Build Debug APK
         run: |
