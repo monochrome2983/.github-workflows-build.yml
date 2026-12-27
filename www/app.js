@@ -66,163 +66,96 @@
     }
   }
 
-  document.getElementById('font-pick-btn').onclick = async () => {
-    const FP = C.getCapPlugin('FilePicker');
-    if (FP && FP.pickFiles) {
-      try {
-        const res = await FP.pickFiles({ limit: 1, readData: false });
-        const f = res && res.files && res.files[0];
-        if (f && f.path) {
-          const id = 'font_' + Date.now();
-          const name = f.name || 'custom.ttf';
-          const ext = (name.split('.').pop() || 'ttf').toLowerCase();
-          const path = id + '.' + ext;
-          const url = await C.copyNativeFile(f.path, path);
-          if (url) { await applyCustomFont({ id, name, path, dataUrl: url }, true); return; }
-        }
-      } catch (e) {}
-    }
+  document.getElementById('font-pick-btn').onclick = () => {
     document.getElementById('font-input').click();
   };
 
   document.getElementById('font-input').onchange = async e => {
     const f = e.target.files[0];
     if (f) {
-      const id = 'font_' + Date.now();
-      const ext = (f.name.split('.').pop() || 'ttf').toLowerCase();
-      const path = id + '.' + ext;
-      const base64 = await C.fileToBase64(f);
-      await C.saveBinaryFileNative(path, base64, true);
-      await applyCustomFont({ id, name: f.name, path, dataUrl: 'data:font/' + ext + ';base64,' + base64 }, true);
+      try {
+        const id = 'font_' + Date.now();
+        const ext = (f.name.split('.').pop() || 'ttf').toLowerCase();
+        const path = id + '.' + ext;
+        const base64 = await C.fileToBase64(f);
+        await C.saveBinaryFileNative(path, base64, true);
+        await applyCustomFont({ id, name: f.name, path, dataUrl: 'data:font/' + ext + ';base64,' + base64 }, true);
+      } catch (err) {}
     }
     e.target.value = '';
   };
   document.getElementById('font-reset-btn').onclick = () => applyCustomFont(null, true);
 
   // ==========================================
-  // MULTIPLE AUDIO IMPORT (NO MEMORY LIMIT)
+  // SAFE NATIVE MULTI-FILE AUDIO IMPORT
   // ==========================================
-  document.getElementById('add-files-btn').onclick = async () => {
-    const FP = C.getCapPlugin('FilePicker');
-    if (FP && FP.pickFiles) {
-      try {
-        const res = await FP.pickFiles({
-          types: ['audio/*'],
-          multiple: true,
-          readData: false
-        });
-        const picked = (res && res.files) || [];
-        if (picked.length > 0) {
-          for (const f of picked) {
-            const name = f.name || 'track.mp3';
-            if (!C.isAudioFile(name, f.mimeType)) continue;
-            const parsed = C.parseTrackName(name);
-            const id = 'trk_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
-            let url = '';
-            if (f.path) {
-              url = await C.copyNativeFile(f.path, 'audio_' + id + '.bin');
-              if (!url && window.Capacitor && window.Capacitor.convertFileSrc) {
-                url = window.Capacitor.convertFileSrc(f.path);
-              }
-            }
-            if (url) {
-              tracks.push({ id, full: parsed.full, title: parsed.title, artist: parsed.artist, url, cover: '', coverType: 'image', coverFile: '' });
-            }
-          }
-          persistTrackIndex();
-          renderTrackList();
-          if (currentIndex === -1 && tracks.length > 0) playTrack(0);
-          return;
-        }
-      } catch (e) {}
-    }
-    document.getElementById('files-input').click();
+  document.getElementById('add-files-btn').onclick = () => {
+    const inp = document.getElementById('files-input');
+    inp.value = '';
+    inp.click();
   };
 
   document.getElementById('files-input').onchange = async e => {
-    const files = Array.from(e.target.files).filter(f => C.isAudioFile(f.name, f.type));
+    const files = Array.from(e.target.files || []).filter(f => C.isAudioFile(f.name, f.type));
+    if (!files.length) return;
+
+    const wasEmpty = (currentIndex === -1 && tracks.length === 0);
+
     for (const file of files) {
-      const parsed = C.parseTrackName(file.name);
-      const id = 'trk_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
-      const url = await C.saveBinaryFileNative('audio_' + id + '.bin', file, false);
-      tracks.push({ id, full: parsed.full, title: parsed.title, artist: parsed.artist, url, cover: '', coverType: 'image', coverFile: '' });
+      try {
+        const parsed = C.parseTrackName(file.name);
+        const id = 'trk_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+        const url = await C.saveBinaryFileNative('audio_' + id + '.bin', file, false);
+        if (url) {
+          tracks.push({
+            id, full: parsed.full, title: parsed.title, artist: parsed.artist,
+            url, cover: '', coverType: 'image', coverFile: ''
+          });
+          renderTrackList();
+        }
+      } catch (err) {}
     }
-    if (files.length) { persistTrackIndex(); renderTrackList(); if (currentIndex === -1 && tracks.length > 0) playTrack(0); }
+
+    persistTrackIndex();
+    renderTrackList();
+    if (wasEmpty && tracks.length > 0) playTrack(0);
     e.target.value = '';
   };
 
-    // ==========================================
-  // NATIVE ANDROID MEDIA SESSION NOTIFICATION
+  // ==========================================
+  // MEDIA SESSION NOTIFICATION
   // ==========================================
   let mediaSessionReady = false;
-  function initNativeMediaSession() {
-    if (mediaSessionReady) return;
-    const MS = C.getCapPlugin('MediaSession');
-    if (MS && MS.setActionHandler) {
-      mediaSessionReady = true;
-      MS.setActionHandler({ action: 'play' }, () => { audio.play(); updatePlayIcons(true); });
-      MS.setActionHandler({ action: 'pause' }, () => { audio.pause(); updatePlayIcons(false); });
-      MS.setActionHandler({ action: 'previoustrack' }, () => prevTrack());
-      MS.setActionHandler({ action: 'nexttrack' }, () => nextTrack());
-      MS.setActionHandler({ action: 'seekto' }, details => {
-        if (details && isFinite(details.seekTime)) audio.currentTime = details.seekTime;
-      });
-    }
-    if ('mediaSession' in navigator) {
-      try {
-        navigator.mediaSession.setActionHandler('play', () => { audio.play(); updatePlayIcons(true); });
-        navigator.mediaSession.setActionHandler('pause', () => { audio.pause(); updatePlayIcons(false); });
-        navigator.mediaSession.setActionHandler('previoustrack', prevTrack);
-        navigator.mediaSession.setActionHandler('nexttrack', nextTrack);
-      } catch (e) {}
-    }
+  function initMediaSessionHandlers() {
+    if (mediaSessionReady || !('mediaSession' in navigator)) return;
+    mediaSessionReady = true;
+    try {
+      navigator.mediaSession.setActionHandler('play', () => { audio.play(); updatePlayIcons(true); });
+      navigator.mediaSession.setActionHandler('pause', () => { audio.pause(); updatePlayIcons(false); });
+      navigator.mediaSession.setActionHandler('previoustrack', prevTrack);
+      navigator.mediaSession.setActionHandler('nexttrack', nextTrack);
+    } catch (e) {}
   }
 
-  async function updateSystemNotification(track, isPlaying) {
-    if (!track) return;
-    initNativeMediaSession();
-
+  function updateSystemNotification(track, isPlaying) {
+    if (!track || !('mediaSession' in navigator)) return;
+    initMediaSessionHandlers();
     const imgCover = (track.coverType === 'image' && track.cover) ? track.cover : '';
     const statusPrefix = isPlaying
       ? (C.getLang() === 'en' ? 'Playing • ' : 'Играет • ')
       : (C.getLang() === 'en' ? 'Paused • ' : 'Пауза • ');
-    const artistWithStatus = statusPrefix + track.artist;
-
-    const MS = C.getCapPlugin('MediaSession');
-    if (MS) {
-      try {
-        await MS.setMetadata({
-          title: track.title,
-          artist: artistWithStatus,
-          album: 'Meray',
-          artwork: imgCover ? [{ src: imgCover, sizes: '512x512', type: 'image/png' }] : []
-        });
-        await MS.setPlaybackState({
-          playbackState: isPlaying ? 'playing' : 'paused'
-        });
-        if (isFinite(audio.duration) && audio.duration > 0) {
-          await MS.setPositionState({
-            duration: audio.duration,
-            playbackRate: audio.playbackRate || 1,
-            position: audio.currentTime || 0
-          });
-        }
-      } catch (e) {}
-    }
-
-    if ('mediaSession' in navigator) {
-      try {
-        navigator.mediaSession.metadata = new MediaMetadata({
-          title: track.title,
-          artist: artistWithStatus,
-          album: 'Meray',
-          artwork: imgCover ? [{ src: imgCover, sizes: '512x512', type: 'image/png' }] : []
-        });
-        navigator.mediaSession.playbackState = isPlaying ? 'playing' : 'paused';
-      } catch (e) {}
-    }
+    try {
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: track.title,
+        artist: statusPrefix + track.artist,
+        album: 'Meray',
+        artwork: imgCover ? [{ src: imgCover, sizes: '512x512', type: 'image/png' }] : []
+      });
+      navigator.mediaSession.playbackState = isPlaying ? 'playing' : 'paused';
+    } catch (e) {}
   }
 
+  let favSet = new Set();
   let audioCtx = null, sourceNode = null, eqNodes = [];
   let dryGain = null, wetGain = null, delayNode = null, feedbackGain = null, reverbFilter = null;
   let fxState = { eqMode: 5, eqGains5: [0,0,0,0,0], eqGains10: [0,0,0,0,0,0,0,0,0,0], speed: 1.00, pitch: 0.00, linkPitch: true, revMix: 0, revDelay: 0.18, revDecay: 0.45 };
@@ -484,63 +417,32 @@
   };
 
   // ==========================================
-  // MEDIA PICKER FOR COVER (GALLERY PHOTO/VIDEO)
+  // SAFE COVER MEDIA PICKER (PHOTO / VIDEO)
   // ==========================================
-  async function savePickedMediaFile(f, prefix) {
-    const name = f.name || (prefix + '_' + Date.now());
-    const isVid = C.isVideoFile(name, f.mimeType || f.type);
-    const ext = (name.split('.').pop() || (isVid ? 'mp4' : 'jpg')).toLowerCase();
-    const fileName = prefix + '_' + Date.now() + '.' + ext;
-    let url = '';
-    if (f.path) {
-      url = await C.copyNativeFile(f.path, fileName);
-      if (!url && window.Capacitor && window.Capacitor.convertFileSrc) url = window.Capacitor.convertFileSrc(f.path);
-    } else if (f.data) {
-      url = await C.saveBinaryFileNative(fileName, f.data, true);
-    } else if (f instanceof File || f instanceof Blob) {
-      url = await C.saveBinaryFileNative(fileName, f, false);
-    }
-    return { url, isVid, fileName };
-  }
-
-  document.getElementById('fp-art-box').onclick = async () => {
+  document.getElementById('fp-art-box').onclick = () => {
     if (currentIndex < 0) return;
-    const FP = C.getCapPlugin('FilePicker');
-    if (FP) {
-      try {
-        const res = FP.pickMedia
-          ? await FP.pickMedia({ multiple: false, readData: false })
-          : await FP.pickFiles({ multiple: false, readData: false });
-        const f = res && res.files && res.files[0];
-        if (f && (f.path || f.data)) {
-          const t = tracks[currentIndex];
-          if (t.coverFile) await C.deleteNativeFile(t.coverFile);
-          const saved = await savePickedMediaFile(f, 'cover_' + t.id);
-          if (saved.url) {
-            t.cover = saved.url;
-            t.coverType = saved.isVid ? 'video' : 'image';
-            t.coverFile = saved.fileName;
-            persistTrackIndex(); updateCoverUI(); updateSystemNotification(t, !audio.paused);
-            return;
-          }
-        }
-      } catch (e) {}
-    }
-    document.getElementById('cover-input').click();
+    const inp = document.getElementById('cover-input');
+    inp.value = '';
+    inp.click();
   };
 
   document.getElementById('cover-input').onchange = async e => {
     const f = e.target.files[0];
     if (f && currentIndex >= 0) {
-      const t = tracks[currentIndex];
-      if (t.coverFile) await C.deleteNativeFile(t.coverFile);
-      const saved = await savePickedMediaFile(f, 'cover_' + t.id);
-      if (saved.url) {
-        t.cover = saved.url;
-        t.coverType = saved.isVid ? 'video' : 'image';
-        t.coverFile = saved.fileName;
-        persistTrackIndex(); updateCoverUI(); updateSystemNotification(t, !audio.paused);
-      }
+      try {
+        const t = tracks[currentIndex];
+        if (t.coverFile) await C.deleteNativeFile(t.coverFile);
+        const isVid = C.isVideoFile(f.name, f.type);
+        const ext = (f.name.split('.').pop() || (isVid ? 'mp4' : 'jpg')).toLowerCase();
+        const fileName = 'cover_' + t.id + '_' + Date.now() + '.' + ext;
+        const url = await C.saveBinaryFileNative(fileName, f, false);
+        if (url) {
+          t.cover = url;
+          t.coverType = isVid ? 'video' : 'image';
+          t.coverFile = fileName;
+          persistTrackIndex(); updateCoverUI(); updateSystemNotification(t, !audio.paused);
+        }
+      } catch (err) {}
     }
     e.target.value = '';
   };
@@ -627,43 +529,30 @@
   document.getElementById('dim-slider').oninput = e => { currentTheme.dim = parseFloat(e.target.value); applyTheme(currentTheme, true); };
 
   // ==========================================
-  // MEDIA PICKER FOR WALLPAPER (GALLERY PHOTO/VIDEO)
+  // SAFE WALLPAPER MEDIA PICKER (PHOTO / VIDEO)
   // ==========================================
-  document.getElementById('wall-pick-btn').onclick = async () => {
-    const FP = C.getCapPlugin('FilePicker');
-    if (FP) {
-      try {
-        const res = FP.pickMedia
-          ? await FP.pickMedia({ multiple: false, readData: false })
-          : await FP.pickFiles({ multiple: false, readData: false });
-        const f = res && res.files && res.files[0];
-        if (f && (f.path || f.data)) {
-          if (currentTheme.wallpaperFile) await C.deleteNativeFile(currentTheme.wallpaperFile);
-          const saved = await savePickedMediaFile(f, 'wall');
-          if (saved.url) {
-            currentTheme.wallpaper = saved.url;
-            currentTheme.wallpaperType = saved.isVid ? 'video' : 'image';
-            currentTheme.wallpaperFile = saved.fileName;
-            applyTheme(currentTheme, true);
-            return;
-          }
-        }
-      } catch (e) {}
-    }
-    document.getElementById('wall-input').click();
+  document.getElementById('wall-pick-btn').onclick = () => {
+    const inp = document.getElementById('wall-input');
+    inp.value = '';
+    inp.click();
   };
 
   document.getElementById('wall-input').onchange = async e => {
     const f = e.target.files[0];
     if (f) {
-      if (currentTheme.wallpaperFile) await C.deleteNativeFile(currentTheme.wallpaperFile);
-      const saved = await savePickedMediaFile(f, 'wall');
-      if (saved.url) {
-        currentTheme.wallpaper = saved.url;
-        currentTheme.wallpaperType = saved.isVid ? 'video' : 'image';
-        currentTheme.wallpaperFile = saved.fileName;
-        applyTheme(currentTheme, true);
-      }
+      try {
+        if (currentTheme.wallpaperFile) await C.deleteNativeFile(currentTheme.wallpaperFile);
+        const isVid = C.isVideoFile(f.name, f.type);
+        const ext = (f.name.split('.').pop() || (isVid ? 'mp4' : 'jpg')).toLowerCase();
+        const fileName = 'wall_' + Date.now() + '.' + ext;
+        const url = await C.saveBinaryFileNative(fileName, f, false);
+        if (url) {
+          currentTheme.wallpaper = url;
+          currentTheme.wallpaperType = isVid ? 'video' : 'image';
+          currentTheme.wallpaperFile = fileName;
+          applyTheme(currentTheme, true);
+        }
+      } catch (err) {}
     }
     e.target.value = '';
   };
