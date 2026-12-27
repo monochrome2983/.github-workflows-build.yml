@@ -86,9 +86,6 @@
   };
   document.getElementById('font-reset-btn').onclick = () => applyCustomFont(null, true);
 
-  // ==========================================
-  // SAFE NATIVE MULTI-FILE AUDIO IMPORT
-  // ==========================================
   document.getElementById('add-files-btn').onclick = () => {
     const inp = document.getElementById('files-input');
     inp.value = '';
@@ -123,36 +120,71 @@
   };
 
   // ==========================================
-  // MEDIA SESSION NOTIFICATION
+  // NATIVE ANDROID NOTIFICATION (MUSIC CONTROLS)
   // ==========================================
-  let mediaSessionReady = false;
-  function initMediaSessionHandlers() {
-    if (mediaSessionReady || !('mediaSession' in navigator)) return;
-    mediaSessionReady = true;
-    try {
-      navigator.mediaSession.setActionHandler('play', () => { audio.play(); updatePlayIcons(true); });
-      navigator.mediaSession.setActionHandler('pause', () => { audio.pause(); updatePlayIcons(false); });
-      navigator.mediaSession.setActionHandler('previoustrack', prevTrack);
-      navigator.mediaSession.setActionHandler('nexttrack', nextTrack);
-    } catch (e) {}
-  }
-
+  let mcReady = false;
   function updateSystemNotification(track, isPlaying) {
-    if (!track || !('mediaSession' in navigator)) return;
-    initMediaSessionHandlers();
+    if (!track) return;
+
     const imgCover = (track.coverType === 'image' && track.cover) ? track.cover : '';
     const statusPrefix = isPlaying
       ? (C.getLang() === 'en' ? 'Playing • ' : 'Играет • ')
       : (C.getLang() === 'en' ? 'Paused • ' : 'Пауза • ');
-    try {
-      navigator.mediaSession.metadata = new MediaMetadata({
-        title: track.title,
-        artist: statusPrefix + track.artist,
-        album: 'Meray',
-        artwork: imgCover ? [{ src: imgCover, sizes: '512x512', type: 'image/png' }] : []
-      });
-      navigator.mediaSession.playbackState = isPlaying ? 'playing' : 'paused';
-    } catch (e) {}
+    const artistWithStatus = statusPrefix + track.artist;
+
+    const MC = window.MusicControls || (window.cordova && window.cordova.plugins && window.cordova.plugins.MusicControls);
+    if (MC) {
+      if (!mcReady) {
+        mcReady = true;
+        MC.subscribe(act => {
+          let msg = act;
+          try { msg = JSON.parse(act).message; } catch (e) {}
+          if (msg === 'music-controls-pause') { audio.pause(); updatePlayIcons(false); }
+          else if (msg === 'music-controls-play') { audio.play(); updatePlayIcons(true); }
+          else if (msg === 'music-controls-next') nextTrack();
+          else if (msg === 'music-controls-previous') prevTrack();
+          else if (msg === 'music-controls-destroy') { audio.pause(); updatePlayIcons(false); }
+        });
+        MC.listen();
+      }
+      try {
+        MC.create({
+          track: track.title,
+          artist: artistWithStatus,
+          album: 'Meray',
+          cover: imgCover,
+          isPlaying: isPlaying,
+          dismissable: false,
+          hasPrev: true,
+          hasNext: true,
+          hasClose: true,
+          ticker: 'Meray: ' + track.full,
+          playIcon: 'media_play',
+          pauseIcon: 'media_pause',
+          prevIcon: 'media_prev',
+          nextIcon: 'media_next',
+          closeIcon: 'media_close',
+          notificationIcon: 'notification'
+        }, () => {}, () => {});
+        MC.updateIsPlaying(isPlaying);
+      } catch (e) {}
+    }
+
+    if ('mediaSession' in navigator) {
+      try {
+        navigator.mediaSession.metadata = new MediaMetadata({
+          title: track.title,
+          artist: artistWithStatus,
+          album: 'Meray',
+          artwork: imgCover ? [{ src: imgCover, sizes: '512x512', type: 'image/png' }] : []
+        });
+        navigator.mediaSession.playbackState = isPlaying ? 'playing' : 'paused';
+        navigator.mediaSession.setActionHandler('play', () => { audio.play(); updatePlayIcons(true); });
+        navigator.mediaSession.setActionHandler('pause', () => { audio.pause(); updatePlayIcons(false); });
+        navigator.mediaSession.setActionHandler('previoustrack', prevTrack);
+        navigator.mediaSession.setActionHandler('nexttrack', nextTrack);
+      } catch (e) {}
+    }
   }
 
   let favSet = new Set();
@@ -416,9 +448,6 @@
     C.saveKV('meray_favs_v3', Array.from(favSet)); updateFavButton(); renderTrackList();
   };
 
-  // ==========================================
-  // SAFE COVER MEDIA PICKER (PHOTO / VIDEO)
-  // ==========================================
   document.getElementById('fp-art-box').onclick = () => {
     if (currentIndex < 0) return;
     const inp = document.getElementById('cover-input');
@@ -528,9 +557,6 @@
   document.getElementById('blur-slider').oninput = e => { currentTheme.blur = parseInt(e.target.value); applyTheme(currentTheme, true); };
   document.getElementById('dim-slider').oninput = e => { currentTheme.dim = parseFloat(e.target.value); applyTheme(currentTheme, true); };
 
-  // ==========================================
-  // SAFE WALLPAPER MEDIA PICKER (PHOTO / VIDEO)
-  // ==========================================
   document.getElementById('wall-pick-btn').onclick = () => {
     const inp = document.getElementById('wall-input');
     inp.value = '';
