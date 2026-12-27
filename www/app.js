@@ -2,6 +2,7 @@
   const audio = document.getElementById('audio-el');
   let tracks = [];
   let currentIndex = -1;
+  let editingTrackIndex = -1;
   let filterMode = 'all';
   let isShuffle = false;
   let isRepeat = false;
@@ -15,10 +16,14 @@
       defaultTitle: 'название песни', defaultArtist: 'автор', unknownArtist: 'Неизвестный исполнитель',
       themeTitle: 'Оформление и свечение', language: 'Язык / Language', customFont: 'Свой шрифт',
       fontDefault: 'Системный', uploadFont: 'Загрузить шрифт (.ttf/.otf/.woff)', resetFont: 'Сбросить шрифт',
+      uiOpacity: 'Непрозрачность интерфейса', gradStrength: 'Сила градиента при игре',
+      gradColor1: 'Градиент 1', gradColor2: 'Градиент 2',
       glowStrength: 'Сила свечения (Glow)', glowOpacity: 'Яркость свечения', colBg: 'Фон',
       colPanel: 'Разделы', colAccent: 'Акцент', colText: 'Текст', blur: 'Размытие обоев',
       dim: 'Затемнение обоев', chooseWall: 'Выбрать обои (фото / видео)', clearWall: 'Убрать обои',
-      resetAll: 'Сбросить всё', fxTitle: 'Настройки звука', eqTab: 'Эквалайзер',
+      resetAll: 'Сбросить всё', editTrackTitle: 'Настройка трека', trackNameLbl: 'Название песни',
+      trackArtistLbl: 'Автор / Исполнитель', saveChanges: 'Сохранить изменения',
+      fxTitle: 'Настройки звука', eqTab: 'Эквалайзер',
       speedTab: 'Speed / Pitch', reverbTab: 'Reverb / Эхо', bands5: '5 полос', bands10: '10 полос',
       reset: 'Сброс', speedLbl: 'Скорость (Speed)', linkPitch: 'Связать Pitch со скоростью',
       pitchLbl: 'Тон (Pitch)', revMix: 'Сила эха (Mix)', revDelay: 'Задержка (Delay)',
@@ -31,10 +36,14 @@
       defaultTitle: 'song title', defaultArtist: 'artist', unknownArtist: 'Unknown artist',
       themeTitle: 'Theme & Glow', language: 'Language / Язык', customFont: 'Custom font',
       fontDefault: 'System', uploadFont: 'Upload font (.ttf/.otf/.woff)', resetFont: 'Reset font',
+      uiOpacity: 'Interface opacity', gradStrength: 'Playing gradient strength',
+      gradColor1: 'Gradient 1', gradColor2: 'Gradient 2',
       glowStrength: 'Glow strength', glowOpacity: 'Glow opacity', colBg: 'Background',
       colPanel: 'Panels', colAccent: 'Accent', colText: 'Text', blur: 'Wallpaper blur',
       dim: 'Wallpaper dim', chooseWall: 'Choose wallpaper (photo / video)', clearWall: 'Remove wallpaper',
-      resetAll: 'Reset all', fxTitle: 'Audio FX', eqTab: 'Equalizer',
+      resetAll: 'Reset all', editTrackTitle: 'Track Settings', trackNameLbl: 'Song title',
+      trackArtistLbl: 'Artist', saveChanges: 'Save changes',
+      fxTitle: 'Audio FX', eqTab: 'Equalizer',
       speedTab: 'Speed / Pitch', reverbTab: 'Reverb / Echo', bands5: '5 bands', bands10: '10 bands',
       reset: 'Reset', speedLbl: 'Speed', linkPitch: 'Link Pitch to Speed',
       pitchLbl: 'Pitch', revMix: 'Echo mix', revDelay: 'Delay',
@@ -122,9 +131,10 @@
     saveKV('meray_tracks_meta_v4', metaList);
   }
 
-  const THEME_KEY = 'meray_theme_v4';
+  const THEME_KEY = 'meray_theme_v5';
   const defaultTheme = {
     bg: '#0c0d12', panel: '#161822', accent: '#ffffff', text: '#f4f5f8',
+    uiOpacity: 0.85, gradC1: '#6366f1', gradC2: '#ec4899', gradStrength: 0.35,
     glow: 18, glowOp: 0.35, blur: 12, dim: 0.60,
     wallpaper: '', wallpaperType: 'image', wallpaperFile: '', fontMeta: null
   };
@@ -346,502 +356,58 @@
       });
     } else {
       eqNodes.forEach((n, i) => { n.frequency.value = FREQS_10[i]; n.gain.value = fxState.eqGains10[i]; });
-    }
-  }
+}
+}
 
   function renderEqUI() {
-    const grid = document.getElementById('eq-grid');
-    grid.innerHTML = '';
-    const freqs = fxState.eqMode === 5 ? FREQS_5 : FREQS_10;
-    const gains = fxState.eqMode === 5 ? fxState.eqGains5 : fxState.eqGains10;
-    document.getElementById('eq-5-btn').classList.toggle('active', fxState.eqMode === 5);
-    document.getElementById('eq-10-btn').classList.toggle('active', fxState.eqMode === 10);
-    freqs.forEach((f, idx) => {
-      const lbl = f >= 1000 ? (f / 1000) + 'k' : f;
-      const band = document.createElement('div');
-      band.className = 'eq-band';
-      band.innerHTML = `<div class="eq-lbl" id="eq-v-${idx}">${gains[idx] > 0 ? '+' + gains[idx] : gains[idx]}</div><div class="eq-wrap"><input type="range" min="-12" max="12" step="0.5" value="${gains[idx]}"></div><div class="eq-lbl">${lbl}</div>`;
-      band.querySelector('input').oninput = e => {
-        const v = parseFloat(e.target.value);
-        gains[idx] = v;
-        document.getElementById(`eq-v-${idx}`).textContent = v > 0 ? '+' + v : v;
-        applyEqToNodes(); saveFxState();
-      };
-      grid.appendChild(band);
-    });
-  }
+const grid = document.getElementById('eq-grid');
+grid.innerHTML = '';
+const freqs = fxState.eqMode === 5 ? FREQS_5 : FREQS_10;
+const gains = fxState.eqMode === 5 ? fxState.eqGains5 : fxState.eqGains10;
+document.getElementById('eq-5-btn').classList.toggle('active', fxState.eqMode === 5);
+document.getElementById('eq-10-btn').classList.toggle('active', fxState.eqMode === 10);
+freqs.forEach((f, idx) => {
+const lbl = f >= 1000 ? (f / 1000) + 'k' : f;
+const band = document.createElement('div');
+  band.className = 'eq-band';
+band.innerHTML = <div class="eq-lbl" id="eq-v-${idx}">${gains[idx] > 0 ? '+' + gains[idx] : gains[idx]}</div><div class="eq-wrap"><input type="range" min="-12" max="12" step="0.5" value="${gains[idx]}"></div><div class="eq-lbl">${lbl}</div>;
+band.querySelector('input').oninput = e => {
+const v = parseFloat(e.target.value);
+gains[idx] = v;
+document.getElementById(eq-v-${idx}).textContent = v > 0 ? '+' + v : v;
+applyEqToNodes(); saveFxState();
+};
+grid.appendChild(band);
+});
+}
 
-  document.getElementById('eq-5-btn').onclick = () => { fxState.eqMode = 5; renderEqUI(); applyEqToNodes(); saveFxState(); };
-  document.getElementById('eq-10-btn').onclick = () => { fxState.eqMode = 10; renderEqUI(); applyEqToNodes(); saveFxState(); };
-  document.getElementById('eq-reset-btn').onclick = () => { fxState.eqGains5 = [0,0,0,0,0]; fxState.eqGains10 = [0,0,0,0,0,0,0,0,0,0]; renderEqUI(); applyEqToNodes(); saveFxState(); };
+document.getElementById('eq-5-btn').onclick = () => { fxState.eqMode = 5; renderEqUI(); applyEqToNodes(); saveFxState(); };
+document.getElementById('eq-10-btn').onclick = () => { fxState.eqMode = 10; renderEqUI(); applyEqToNodes(); saveFxState(); };
+document.getElementById('eq-reset-btn').onclick = () => { fxState.eqGains5 = [0, 0, 0, 0, 0]; fxState.eqGains10 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]; renderEqUI(); applyEqToNodes(); saveFxState(); };
+window.applyEqPreset = function(p) {
+const p5 = { flat: [0, 0, 0, 0, 0], bass:[8,5,0,-1,1], vocal:[-2,1,5,4,1], club:[6,3,-2,3,6] };
+const p10 = { flat: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], bass:[9,7,5,2,0,-1,0,1,2,2], vocal:[-3,-2,0,2,4,5,4,3,1,0], club:[7,5,3,0,-2,-1,2,4,6,7] };
+fxState.eqGains5 = [...p5[p]]; fxState.eqGains10 = [...p10[p]];
+renderEqUI(); applyEqToNodes(); saveFxState();
+};
 
-  window.applyEqPreset = function(p) {
-    const p5 = { flat:[0,0,0,0,0], bass:[8,5,0,-1,1], vocal:[-2,1,5,4,1], club:[6,3,-2,3,6] };
-    const p10 = { flat:[0,0,0,0,0,0,0,0,0,0], bass:[9,7,5,2,0,-1,0,1,2,2], vocal:[-3,-2,0,2,4,5,4,3,1,0], club:[7,5,3,0,-2,-1,2,4,6,7] };
-    fxState.eqGains5 = [...p5[p]]; fxState.eqGains10 = [...p10[p]];
-    renderEqUI(); applyEqToNodes(); saveFxState();
-  };
+const speedSlider = document.getElementById('speed-slider');
+const pitchSlider = document.getElementById('pitch-slider');
+const linkPitchChk = document.getElementById('link-pitch-chk');
+function updateSpeedPitch(shouldSave = true) {
+const s = parseFloat(speedSlider.value), p = parseFloat(pitchSlider.value);
+fxState.speed = s; fxState.pitch = p; fxState.linkPitch = linkPitchChk.checked;
+document.getElementById('speed-val').textContent = s.toFixed(2) + 'x';
+document.getElementById('pitch-val').textContent = (p >= 0 ? '+' : '') + p.toFixed(2);
+if (linkPitchChk.checked) { audio.preservesPitch = false; audio.webkitPreservesPitch = false; audio.playbackRate = s; }
+else { audio.preservesPitch = true; audio.webkitPreservesPitch = true; audio.playbackRate = Math.max(0.25, Math.min(4.0, s + p)); }
+if (shouldSave) saveFxState();
+}
+window.setSpeed = function(v) { speedSlider.value = v; updateSpeedPitch(true); };
+speedSlider.oninput = () => updateSpeedPitch(true);
+pitchSlider.oninput = () => updateSpeedPitch(true);
+linkPitchChk.onchange = () => updateSpeedPitch(true);
 
-  const speedSlider = document.getElementById('speed-slider');
-  const pitchSlider = document.getElementById('pitch-slider');
-  const linkPitchChk = document.getElementById('link-pitch-chk');
-
-  function updateSpeedPitch(shouldSave = true) {
-    const s = parseFloat(speedSlider.value), p = parseFloat(pitchSlider.value);
-    fxState.speed = s; fxState.pitch = p; fxState.linkPitch = linkPitchChk.checked;
-    document.getElementById('speed-val').textContent = s.toFixed(2) + 'x';
-    document.getElementById('pitch-val').textContent = (p >= 0 ? '+' : '') + p.toFixed(2);
-    if (linkPitchChk.checked) { audio.preservesPitch = false; audio.webkitPreservesPitch = false; audio.playbackRate = s; }
-    else { audio.preservesPitch = true; audio.webkitPreservesPitch = true; audio.playbackRate = Math.max(0.25, Math.min(4.0, s + p)); }
-    if (shouldSave) saveFxState();
-  }
-  window.setSpeed = function(v) { speedSlider.value = v; updateSpeedPitch(true); };
-  speedSlider.oninput = () => updateSpeedPitch(true);
-  pitchSlider.oninput = () => updateSpeedPitch(true);
-  linkPitchChk.onchange = () => updateSpeedPitch(true);
-
-  const revMix = document.getElementById('rev-mix-slider');
-  const revDelay = document.getElementById('rev-delay-slider');
-  const revDecay = document.getElementById('rev-decay-slider');
-
-  function updateReverb(shouldSave = true) {
-    const m = parseFloat(revMix.value), d = parseFloat(revDelay.value), c = parseFloat(revDecay.value);
-    fxState.revMix = m; fxState.revDelay = d; fxState.revDecay = c;
-    document.getElementById('rev-mix-val').textContent = Math.round(m * 100) + '%';
-    document.getElementById('rev-delay-val').textContent = d.toFixed(2) + ' ' + tStr('secUnit');
-    document.getElementById('rev-decay-val').textContent = Math.round(c * 100) + '%';
-        if (audioCtx) {
-      wetGain.gain.value = m;
-      dryGain.gain.value = 1 - m * 0.35;
-      delayNode.delayTime.value = d;
-      feedbackGain.gain.value = c;
-    }
-    if (shouldSave) saveFxState();
-  }
-  window.applyReverbPreset = function(m, d, c) { revMix.value = m; revDelay.value = d; revDecay.value = c; updateReverb(true); };
-  revMix.oninput = () => updateReverb(true);
-  revDelay.oninput = () => updateReverb(true);
-  revDecay.oninput = () => updateReverb(true);
-
-  function renderTrackList() {
-    const list = document.getElementById('track-list');
-    const q = document.getElementById('search-input').value.toLowerCase();
-    list.innerHTML = '';
-    if (tracks.length === 0) {
-      list.innerHTML = '<div style="text-align:center; padding:45px 16px; color:var(--text-sec); font-size:13px;">' + tStr('emptyLibrary') + '</div>';
-      return;
-    }
-    let shown = 0;
-    tracks.forEach((t, idx) => {
-      if (filterMode === 'fav' && !favSet.has(t.id)) return;
-      if (q && !t.full.toLowerCase().includes(q)) return;
-      shown++;
-      const item = document.createElement('div');
-      item.className = 'track-item' + (idx === currentIndex ? ' playing' : '');
-      const titleDiv = document.createElement('div');
-      titleDiv.className = 'track-title-text';
-      titleDiv.textContent = t.full;
-      titleDiv.onclick = () => playTrack(idx);
-      const delBtn = document.createElement('button');
-      delBtn.className = 'del-track-btn';
-      delBtn.textContent = '✕';
-      delBtn.onclick = ev => {
-        ev.stopPropagation();
-        deleteNativeFile('audio_' + t.id + '.bin');
-        if (t.coverFile) deleteNativeFile(t.coverFile);
-        favSet.delete(t.id);
-        saveKV('meray_favs_v3', Array.from(favSet));
-        tracks.splice(idx, 1);
-        persistTrackIndex();
-        if (currentIndex === idx) { audio.pause(); currentIndex = -1; document.getElementById('mini-title').textContent = tStr('noTrack'); }
-        else if (currentIndex > idx) currentIndex--;
-        renderTrackList();
-      };
-      item.appendChild(titleDiv); item.appendChild(delBtn); list.appendChild(item);
-    });
-    if (shown === 0) list.innerHTML = '<div style="text-align:center;padding:30px;color:var(--text-sec);font-size:13px;">' + tStr('nothingFound') + '</div>';
-  }
-
-  document.getElementById('search-input').oninput = renderTrackList;
-  document.getElementById('filter-all-btn').onclick = () => { filterMode = 'all'; document.getElementById('filter-all-btn').classList.add('active'); document.getElementById('filter-fav-btn').classList.remove('active'); renderTrackList(); };
-  document.getElementById('filter-fav-btn').onclick = () => { filterMode = 'fav'; document.getElementById('filter-fav-btn').classList.add('active'); document.getElementById('filter-all-btn').classList.remove('active'); renderTrackList(); };
-
-  function updatePlayIcons(isPlaying) {
-    const icon = document.getElementById('fp-play-icon');
-    icon.innerHTML = isPlaying ? '<path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"></path>' : '<path d="M8 5v14l11-7z"></path>';
-    if (currentIndex >= 0) updateSystemNotification(tracks[currentIndex], isPlaying);
-  }
-
-  function updateFavButton() {
-    const btn = document.getElementById('fp-fav-btn'), svg = btn.querySelector('svg');
-    if (currentIndex >= 0 && favSet.has(tracks[currentIndex].id)) { btn.classList.add('active'); svg.setAttribute('fill', 'currentColor'); }
-    else { btn.classList.remove('active'); svg.setAttribute('fill', 'none'); }
-  }
-
-  function updateCoverUI() {
-    const img = document.getElementById('fp-art-img');
-    const vid = document.getElementById('fp-art-video');
-    const ph = document.getElementById('fp-art-placeholder');
-    const t = currentIndex >= 0 ? tracks[currentIndex] : null;
-
-    if (t && t.cover) {
-      ph.style.display = 'none';
-      if (t.coverType === 'video') {
-        img.style.display = 'none';
-        vid.src = t.cover;
-        vid.style.display = 'block';
-        vid.play().catch(() => {});
-      } else {
-        vid.pause();
-        vid.style.display = 'none';
-        img.src = t.cover;
-        img.style.display = 'block';
-      }
-    } else {
-      vid.pause();
-      vid.style.display = 'none';
-      img.style.display = 'none';
-      ph.style.display = 'flex';
-    }
-  }
-
-  function playTrack(idx) {
-    if (idx < 0 || idx >= tracks.length) return;
-    initAudioEngine();
-    if (audioCtx.state === 'suspended') audioCtx.resume();
-    currentIndex = idx;
-    const t = tracks[idx];
-    audio.src = t.url;
-    updateSpeedPitch(false); updateReverb(false);
-    audio.play();
-    document.getElementById('mini-title').textContent = t.full;
-    document.getElementById('fp-title').textContent = t.title;
-    document.getElementById('fp-artist').textContent = t.artist;
-    updatePlayIcons(true); updateFavButton(); updateCoverUI(); renderTrackList();
-    saveKV('meray_last_track_v3', t.id);
-  }
-
-  function togglePlay() {
-    if (currentIndex < 0) return;
-    initAudioEngine();
-    if (audioCtx.state === 'suspended') audioCtx.resume();
-    if (audio.paused) { audio.play(); updatePlayIcons(true); } else { audio.pause(); updatePlayIcons(false); }
-  }
-
-  function nextTrack() { if (tracks.length) playTrack(isShuffle ? Math.floor(Math.random() * tracks.length) : (currentIndex + 1) % tracks.length); }
-  function prevTrack() { if (tracks.length) playTrack((currentIndex - 1 + tracks.length) % tracks.length); }
-
-  audio.onended = () => { if (isRepeat) { audio.currentTime = 0; audio.play(); } else nextTrack(); };
-
-  document.getElementById('mini-player').onclick = () => document.getElementById('full-player').classList.add('open');
-  document.getElementById('close-fp-btn').onclick = () => document.getElementById('full-player').classList.remove('open');
-  document.getElementById('fp-play-btn').onclick = togglePlay;
-  document.getElementById('fp-next-btn').onclick = nextTrack;
-  document.getElementById('fp-prev-btn').onclick = prevTrack;
-  document.getElementById('fp-repeat-btn').onclick = e => { isRepeat = !isRepeat; e.currentTarget.classList.toggle('active', isRepeat); };
-  document.getElementById('fp-shuffle-btn').onclick = e => { isShuffle = !isShuffle; e.currentTarget.classList.toggle('active', isShuffle); };
-
-  document.getElementById('fp-fav-btn').onclick = () => {
-    if (currentIndex < 0) return;
-    const id = tracks[currentIndex].id;
-    if (favSet.has(id)) favSet.delete(id); else favSet.add(id);
-    saveKV('meray_favs_v3', Array.from(favSet));
-    updateFavButton(); renderTrackList();
-  };
-
-  async function setTrackCoverMedia(fileOrObj, isFromPicker = false) {
-    if (currentIndex < 0) return;
-    const t = tracks[currentIndex];
-    if (t.coverFile) await deleteNativeFile(t.coverFile);
-
-    const name = fileOrObj.name || 'cover';
-    const isVid = isVideoFileName(name) || (fileOrObj.type && fileOrObj.type.startsWith('video/')) || (fileOrObj.mimeType && fileOrObj.mimeType.startsWith('video/'));
-
-    if (isVid) {
-      const ext = (name.split('.').pop() || 'mp4').toLowerCase();
-      const fileName = 'cover_' + t.id + '_' + Date.now() + '.' + ext;
-      let url = '';
-      if (isFromPicker && fileOrObj.data) {
-        url = await saveBinaryFileNative(fileName, fileOrObj.data, true);
-      } else if (!isFromPicker) {
-        url = await saveBinaryFileNative(fileName, fileOrObj, false);
-      }
-      t.cover = url;
-      t.coverType = 'video';
-      t.coverFile = fileName;
-      persistTrackIndex();
-      updateCoverUI();
-      updateSystemNotification(t, !audio.paused);
-    } else {
-      let dataUrl = '';
-      if (isFromPicker && fileOrObj.data) {
-        const mime = fileOrObj.mimeType || 'image/jpeg';
-        dataUrl = 'data:' + mime + ';base64,' + fileOrObj.data;
-      } else {
-        dataUrl = await new Promise(res => {
-          const r = new FileReader();
-          r.onload = ev => res(ev.target.result);
-          r.readAsDataURL(fileOrObj);
-        });
-      }
-      t.cover = dataUrl;
-      t.coverType = 'image';
-      t.coverFile = '';
-      persistTrackIndex();
-      updateCoverUI();
-      updateSystemNotification(t, !audio.paused);
-    }
-  }
-
-  document.getElementById('fp-art-box').onclick = async () => {
-    if (currentIndex < 0) return;
-    const FilePicker = getCapPlugin('FilePicker');
-    if (FilePicker && FilePicker.pickFiles) {
-      try {
-        const res = await FilePicker.pickFiles({ types: ['image/*', 'video/*'], limit: 1, readData: true });
-        const f = res && res.files && res.files[0];
-        if (f && f.data) {
-          await setTrackCoverMedia(f, true);
-          return;
-        }
-      } catch (e) {}
-    }
-    document.getElementById('cover-input').click();
-  };
-
-  document.getElementById('cover-input').onchange = async e => {
-    const f = e.target.files[0];
-    if (f) await setTrackCoverMedia(f, false);
-    e.target.value = '';
-  };
-
-  function fmt(sec) { if (!isFinite(sec)) return '0:00'; return Math.floor(sec / 60) + ':' + String(Math.floor(sec % 60)).padStart(2, '0'); }
-
-  const fpSeek = document.getElementById('fp-seek');
-  audio.ontimeupdate = () => {
-    if (!audio.duration) return;
-    const pct = (audio.currentTime / audio.duration) * 100;
-    fpSeek.value = pct;
-    document.getElementById('mini-fill').style.width = pct + '%';
-    document.getElementById('mini-cur').textContent = fmt(audio.currentTime);
-    document.getElementById('mini-dur').textContent = fmt(audio.duration);
-    document.getElementById('fp-cur').textContent = fmt(audio.currentTime);
-    document.getElementById('fp-dur').textContent = fmt(audio.duration);
-  };
-  fpSeek.oninput = () => { if (audio.duration) audio.currentTime = (fpSeek.value / 100) * audio.duration; };
-
-  const themeSheet = document.getElementById('theme-sheet'), fxSheet = document.getElementById('fx-sheet');
-  document.getElementById('open-theme-btn').onclick = () => themeSheet.classList.add('open');
-  document.getElementById('close-theme-btn').onclick = () => themeSheet.classList.remove('open');
-  themeSheet.onclick = e => { if (e.target === themeSheet) themeSheet.classList.remove('open'); };
-  document.getElementById('open-fx-btn').onclick = () => fxSheet.classList.add('open');
-  document.getElementById('close-fx-btn').onclick = () => fxSheet.classList.remove('open');
-  fxSheet.onclick = e => { if (e.target === fxSheet) fxSheet.classList.remove('open'); };
-
-  document.getElementById('lang-ru-btn').onclick = () => applyLanguage('ru', true);
-  document.getElementById('lang-en-btn').onclick = () => applyLanguage('en', true);
-
-  document.querySelectorAll('.fx-tab').forEach(tab => {
-    tab.onclick = () => {
-      document.querySelectorAll('.fx-tab').forEach(t => t.classList.remove('active'));
-      document.querySelectorAll('.fx-pane').forEach(p => p.classList.remove('active'));
-      tab.classList.add('active'); document.getElementById('pane-' + tab.dataset.fx).classList.add('active');
-    };
-  });
-
-  function hexRgba(hex, a) {
-    const r = parseInt(hex.slice(1,3),16), g = parseInt(hex.slice(3,5),16), b = parseInt(hex.slice(5,7),16);
-    return 'rgba(' + r + ',' + g + ',' + b + ',' + a + ')';
-  }
-
-  function applyTheme(th, shouldSave = true) {
-    document.documentElement.style.setProperty('--bg', th.bg);
-    document.documentElement.style.setProperty('--panel', hexRgba(th.panel, 0.85));
-    document.documentElement.style.setProperty('--accent', th.accent);
-    document.documentElement.style.setProperty('--text', th.text);
-    document.documentElement.style.setProperty('--glow-strength', th.glow + 'px');
-    document.documentElement.style.setProperty('--glow-opacity', th.glowOp);
-    document.documentElement.style.setProperty('--blur', th.blur + 'px');
-    document.documentElement.style.setProperty('--dim', th.dim);
-
-    document.getElementById('col-bg').value = th.bg; document.getElementById('col-panel').value = th.panel;
-    document.getElementById('col-accent').value = th.accent; document.getElementById('col-text').value = th.text;
-    document.getElementById('glow-slider').value = th.glow; document.getElementById('glow-val').textContent = th.glow + ' px';
-    document.getElementById('glow-op-slider').value = th.glowOp; document.getElementById('glow-op-val').textContent = Math.round(th.glowOp * 100) + '%';
-    document.getElementById('blur-slider').value = th.blur; document.getElementById('blur-val').textContent = th.blur + ' px';
-    document.getElementById('dim-slider').value = th.dim; document.getElementById('dim-val').textContent = Math.round(th.dim * 100) + '%';
-
-    const wLayer = document.getElementById('wallpaper-layer');
-    const fpLayer = document.getElementById('fp-bg-clone');
-    const wVid = document.getElementById('wallpaper-video');
-    const fpVid = document.getElementById('fp-bg-video');
-
-    if (th.wallpaper && th.wallpaperType === 'video') {
-      wLayer.style.backgroundImage = 'none';
-      fpLayer.style.backgroundImage = 'none';
-      wVid.src = th.wallpaper;
-      fpVid.src = th.wallpaper;
-      wVid.style.display = 'block';
-      fpVid.style.display = 'block';
-      wVid.play().catch(() => {});
-      fpVid.play().catch(() => {});
-    } else {
-      wVid.pause(); fpVid.pause();
-      wVid.style.display = 'none'; fpVid.style.display = 'none';
-      const urlVal = th.wallpaper ? 'url(' + th.wallpaper + ')' : 'none';
-      wLayer.style.backgroundImage = urlVal;
-      fpLayer.style.backgroundImage = urlVal;
-    }
-
-    if (shouldSave) {
-      const toSave = { ...th };
-      if (toSave.wallpaperType === 'video') toSave.wallpaper = '';
-      saveKV(THEME_KEY, toSave);
-    }
-  }
-
-  ['col-bg', 'col-panel', 'col-accent', 'col-text'].forEach(id => {
-    document.getElementById(id).oninput = e => { currentTheme[id.replace('col-', '')] = e.target.value; applyTheme(currentTheme, true); };
-  });
-  document.getElementById('glow-slider').oninput = e => { currentTheme.glow = parseInt(e.target.value); applyTheme(currentTheme, true); };
-  document.getElementById('glow-op-slider').oninput = e => { currentTheme.glowOp = parseFloat(e.target.value); applyTheme(currentTheme, true); };
-  document.getElementById('blur-slider').oninput = e => { currentTheme.blur = parseInt(e.target.value); applyTheme(currentTheme, true); };
-  document.getElementById('dim-slider').oninput = e => { currentTheme.dim = parseFloat(e.target.value); applyTheme(currentTheme, true); };
-
-  async function setWallpaperMedia(fileOrObj, isFromPicker = false) {
-    if (currentTheme.wallpaperFile) await deleteNativeFile(currentTheme.wallpaperFile);
-
-    const name = fileOrObj.name || 'wallpaper';
-    const isVid = isVideoFileName(name) || (fileOrObj.type && fileOrObj.type.startsWith('video/')) || (fileOrObj.mimeType && fileOrObj.mimeType.startsWith('video/'));
-
-    if (isVid) {
-      const ext = (name.split('.').pop() || 'mp4').toLowerCase();
-      const fileName = 'wall_' + Date.now() + '.' + ext;
-      let url = '';
-      if (isFromPicker && fileOrObj.data) {
-        url = await saveBinaryFileNative(fileName, fileOrObj.data, true);
-      } else if (!isFromPicker) {
-        url = await saveBinaryFileNative(fileName, fileOrObj, false);
-      }
-      currentTheme.wallpaper = url;
-      currentTheme.wallpaperType = 'video';
-      currentTheme.wallpaperFile = fileName;
-      applyTheme(currentTheme, true);
-    } else {
-      let dataUrl = '';
-      if (isFromPicker && fileOrObj.data) {
-        const mime = fileOrObj.mimeType || 'image/jpeg';
-        dataUrl = 'data:' + mime + ';base64,' + fileOrObj.data;
-      } else {
-        dataUrl = await new Promise(res => {
-          const r = new FileReader();
-          r.onload = ev => res(ev.target.result);
-          r.readAsDataURL(fileOrObj);
-        });
-      }
-      currentTheme.wallpaper = dataUrl;
-      currentTheme.wallpaperType = 'image';
-      currentTheme.wallpaperFile = '';
-      applyTheme(currentTheme, true);
-    }
-  }
-
-  document.getElementById('wall-pick-btn').onclick = async () => {
-    const FilePicker = getCapPlugin('FilePicker');
-    if (FilePicker && FilePicker.pickFiles) {
-      try {
-        const res = await FilePicker.pickFiles({ types: ['image/*', 'video/*'], limit: 1, readData: true });
-        const f = res && res.files && res.files[0];
-        if (f && f.data) {
-          await setWallpaperMedia(f, true);
-          return;
-        }
-      } catch (e) {}
-    }
-    document.getElementById('wall-input').click();
-  };
-
-  document.getElementById('wall-input').onchange = async e => {
-    const f = e.target.files[0];
-    if (f) await setWallpaperMedia(f, false);
-    e.target.value = '';
-  };
-
-  document.getElementById('clear-wall-btn').onclick = async () => {
-    if (currentTheme.wallpaperFile) await deleteNativeFile(currentTheme.wallpaperFile);
-    currentTheme.wallpaper = '';
-    currentTheme.wallpaperType = 'image';
-    currentTheme.wallpaperFile = '';
-    applyTheme(currentTheme, true);
-  };
-
-  document.getElementById('reset-theme-btn').onclick = async () => {
-    if (currentTheme.wallpaperFile) await deleteNativeFile(currentTheme.wallpaperFile);
-    const keptFont = currentTheme.fontMeta;
-    currentTheme = { ...defaultTheme, fontMeta: keptFont };
-    applyTheme(currentTheme, true);
-  };
-
-  applyTheme(currentTheme, false);
-  renderEqUI();
-  renderTrackList();
-
-  async function bootstrap() {
-    try {
-      const savedLang = await loadKV('meray_lang_v3', 'ru');
-      const savedTheme = await loadKV(THEME_KEY, defaultTheme);
-      currentTheme = { ...defaultTheme, ...savedTheme };
-      if (currentTheme.wallpaperType === 'video' && currentTheme.wallpaperFile) {
-        currentTheme.wallpaper = await resolveNativeFileUrl(currentTheme.wallpaperFile);
-      }
-      applyTheme(currentTheme, false);
-      applyLanguage(savedLang, false);
-      if (currentTheme.fontMeta) await applyCustomFont(currentTheme.fontMeta, false);
-
-      const savedFavs = await loadKV('meray_favs_v3', []);
-      favSet = new Set(savedFavs);
-
-      const savedFx = await loadKV('meray_fx_v3', fxState);
-      fxState = { ...fxState, ...savedFx };
-      speedSlider.value = fxState.speed; pitchSlider.value = fxState.pitch; linkPitchChk.checked = fxState.linkPitch;
-      revMix.value = fxState.revMix; revDelay.value = fxState.revDelay; revDecay.value = fxState.revDecay;
-      renderEqUI(); updateSpeedPitch(false); updateReverb(false);
-
-      const metaList = await loadKV('meray_tracks_meta_v4', []);
-      tracks = [];
-      for (const meta of metaList) {
-        const url = await resolveNativeFileUrl('audio_' + meta.id + '.bin');
-        if (url) {
-          let coverUrl = meta.cover || '';
-          if (meta.coverType === 'video' && meta.coverFile) {
-            coverUrl = await resolveNativeFileUrl(meta.coverFile);
-          }
-          tracks.push({
-            id: meta.id, full: meta.full, title: meta.title, artist: meta.artist,
-            url, cover: coverUrl, coverType: meta.coverType || 'image', coverFile: meta.coverFile || ''
-          });
-        }
-      }
-
-      const lastTrackId = await loadKV('meray_last_track_v3', null);
-      if (lastTrackId) {
-        const foundIdx = tracks.findIndex(t => t.id === lastTrackId);
-        if (foundIdx >= 0) {
-          currentIndex = foundIdx;
-          const t = tracks[foundIdx];
-          audio.src = t.url;
-          document.getElementById('mini-title').textContent = t.full;
-          document.getElementById('fp-title').textContent = t.title;
-          document.getElementById('fp-artist').textContent = t.artist;
-          updateFavButton(); updateCoverUI();
-        }
-      }
-      renderTrackList();
-    } catch (err) {
-      renderTrackList();
-    }
-  }
-
-  bootstrap();
-})();
-
+const revMix = document.getElementById('rev-mix-slider');
+const revDelay = document.getElementById('rev-delay-slider');
+const revDecay = document.getElementById('rev-decay-slider');
