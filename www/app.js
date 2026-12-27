@@ -407,6 +407,528 @@ window.setSpeed = function(v) { speedSlider.value = v; updateSpeedPitch(true); }
 speedSlider.oninput = () => updateSpeedPitch(true);
 pitchSlider.oninput = () => updateSpeedPitch(true);
 linkPitchChk.onchange = () => updateSpeedPitch(true);
+  function updateReverb(shouldSave = true) {
+    const m = parseFloat(revMix.value), d = parseFloat(revDelay.value), c = parseFloat(revDecay.value);
+    fxState.revMix = m; fxState.revDelay = d; fxState.revDecay = c;
+    document.getElementById('rev-mix-val').textContent = Math.round(m * 100) + '%';
+    document.getElementById('rev-delay-val').textContent = d.toFixed(2) + ' ' + tStr('secUnit');
+    document.getElementById('rev-decay-val').textContent = Math.round(c * 100) + '%';
+    if (audioCtx) {
+      wetGain.gain.value = m;
+      dryGain.gain.value = 1 - m * 0.35;
+      delayNode.delayTime.value = d;
+      feedbackGain.gain.value = c;
+    }
+    if (shouldSave) saveFxState();
+  }
+  window.applyReverbPreset = function(m, d, c) { revMix.value = m; revDelay.value = d; revDecay.value = c; updateReverb(true); };
+  revMix.oninput = () => updateReverb(true);
+  revDelay.oninput = () => updateReverb(true);
+  revDecay.oninput = () => updateReverb(true);
+
+  function openTrackEditModal(idx) {
+    if (idx < 0 || idx >= tracks.length) return;
+    editingTrackIndex = idx;
+    const t = tracks[idx];
+    document.getElementById('edit-title-input').value = t.title;
+    document.getElementById('edit-artist-input').value = t.artist;
+    document.getElementById('track-edit-sheet').classList.add('open');
+  }
+
+  document.getElementById('close-edit-btn').onclick = () => document.getElementById('track-edit-sheet').classList.remove('open');
+  document.getElementById('track-edit-sheet').onclick = e => { if (e.target.id === 'track-edit-sheet') document.getElementById('track-edit-sheet').classList.remove('open'); };
+
+  document.getElementById('save-track-edit-btn').onclick = () => {
+    if (editingTrackIndex < 0 || editingTrackIndex >= tracks.length) return;
+    const t = tracks[editingTrackIndex];
+    const newTitle = document.getElementById('edit-title-input').value.trim() || t.title;
+    const newArtist = document.getElementById('edit-artist-input').value.trim() || tStr('unknownArtist');
+    t.title = newTitle;
+    t.artist = newArtist;
+    t.full = newArtist + ' - ' + newTitle;
+    persistTrackIndex();
+    renderTrackList();
+    if (currentIndex === editingTrackIndex) {
+      document.getElementById('mini-title').textContent = t.full;
+      document.getElementById('fp-title').textContent = t.title;
+      document.getElementById('fp-artist').textContent = t.artist;
+      updateSystemNotification(t, !audio.paused);
+    }
+    document.getElementById('track-edit-sheet').classList.remove('open');
+  };
+
+  function renderTrackList() {
+    const list = document.getElementById('track-list');
+    const q = document.getElementById('search-input').value.toLowerCase();
+    list.innerHTML = '';
+    if (tracks.length === 0) {
+      list.innerHTML = '<div style="text-align:center; padding:45px 16px; color:var(--text-sec); font-size:13px;">' + tStr('emptyLibrary') + '</div>';
+      return;
+    }
+    let shown = 0;
+    tracks.forEach((t, idx) => {
+      if (filterMode === 'fav' && !favSet.has(t.id)) return;
+      if (q && !t.full.toLowerCase().includes(q)) return;
+      shown++;
+      const item = document.createElement('div');
+      item.className = 'track-item' + (idx === currentIndex ? ' playing' : '');
+
+      const titleDiv = document.createElement('div');
+      titleDiv.className = 'track-title-text';
+      titleDiv.textContent = t.full;
+
+      let pressTimer = null;
+      let longPressFired = false;
+
+      const startPress = () => {
+        longPressFired = false;
+        item.classList.add('pressing');
+        pressTimer = setTimeout(() => {
+          longPressFired = true;
+          item.classList.remove('pressing');
+          if (navigator.vibrate) navigator.vibrate(40);
+          openTrackEditModal(idx);
+        }, 3000);
+      };
+
+      const cancelPress = () => {
+        item.classList.remove('pressing');
+        if (pressTimer) { clearTimeout(pressTimer); pressTimer = null; }
+      };
+
+      titleDiv.addEventListener('touchstart', startPress, { passive: true });
+      titleDiv.addEventListener('touchend', cancelPress);
+      titleDiv.addEventListener('touchmove', cancelPress);
+      titleDiv.addEventListener('touchcancel', cancelPress);
+      titleDiv.addEventListener('mousedown', startPress);
+      titleDiv.addEventListener('mouseup', cancelPress);
+      titleDiv.addEventListener('mouseleave', cancelPress);
+
+      titleDiv.onclick = () => {
+        if (!longPressFired) playTrack(idx);
+      };
+
+      const delBtn = document.createElement('button');
+      delBtn.className = 'del-track-btn';
+      delBtn.textContent = '✕';
+      delBtn.onclick = ev => {
+        ev.stopPropagation();
+        deleteNativeFile('audio_' + t.id + '.bin');
+        if (t.coverFile) deleteNativeFile(t.coverFile);
+        favSet.delete(t.id);
+        saveKV('meray_favs_v3', Array.from(favSet));
+        tracks.splice(idx, 1);
+        persistTrackIndex();
+        if (currentIndex === idx) { audio.pause(); currentIndex = -1; document.getElementById('mini-title').textContent = tStr('noTrack'); updatePlayIcons(false); }
+        else if (currentIndex > idx) currentIndex--;
+        renderTrackList();
+      };
+      item.appendChild(titleDiv); item.appendChild(delBtn); list.appendChild(item);
+    });
+    if (shown === 0) list.innerHTML = '<div style="text-align:center;padding:30px;color:var(--text-sec);font-size:13px;">' + tStr('nothingFound') + '</div>';
+  }
+
+  document.getElementById('search-input').oninput = renderTrackList;
+  document.getElementById('filter-all-btn').onclick = () => { filterMode = 'all'; document.getElementById('filter-all-btn').classList.add('active'); document.getElementById('filter-fav-btn').classList.remove('active'); renderTrackList(); };
+  document.getElementById('filter-fav-btn').onclick = () => { filterMode = 'fav'; document.getElementById('filter-fav-btn').classList.add('active'); document.getElementById('filter-all-btn').classList.remove('active'); renderTrackList(); };
+
+  function updatePlayIcons(isPlaying) {
+    const icon = document.getElementById('fp-play-icon');
+    icon.innerHTML = isPlaying ? '<path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"></path>' : '<path d="M8 5v14l11-7z"></path>';
+    const gradEl = document.getElementById('playing-gradient');
+    if (gradEl) gradEl.classList.toggle('active', isPlaying && currentIndex >= 0);
+    if (currentIndex >= 0) updateSystemNotification(tracks[currentIndex], isPlaying);
+  }
+
+  function updateFavButton() {
+    const btn = document.getElementById('fp-fav-btn'), svg = btn.querySelector('svg');
+    if (currentIndex >= 0 && favSet.has(tracks[currentIndex].id)) { btn.classList.add('active'); svg.setAttribute('fill', 'currentColor'); }
+    else { btn.classList.remove('active'); svg.setAttribute('fill', 'none'); }
+  }
+
+  function updateCoverUI() {
+    const img = document.getElementById('fp-art-img');
+    const vid = document.getElementById('fp-art-video');
+    const ph = document.getElementById('fp-art-placeholder');
+    const t = currentIndex >= 0 ? tracks[currentIndex] : null;
+
+    if (t && t.cover) {
+      ph.style.display = 'none';
+      if (t.coverType === 'video') {
+        img.style.display = 'none';
+        vid.src = t.cover;
+        vid.style.display = 'block';
+        vid.play().catch(() => {});
+      } else {
+        vid.pause();
+        vid.style.display = 'none';
+        img.src = t.cover;
+        img.style.display = 'block';
+      }
+    } else {
+      vid.pause();
+      vid.style.display = 'none';
+      img.style.display = 'none';
+      ph.style.display = 'flex';
+    }
+  }
+
+  function playTrack(idx) {
+    if (idx < 0 || idx >= tracks.length) return;
+    initAudioEngine();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    currentIndex = idx;
+    const t = tracks[idx];
+    audio.src = t.url;
+    updateSpeedPitch(false); updateReverb(false);
+    audio.play();
+    document.getElementById('mini-title').textContent = t.full;
+    document.getElementById('fp-title').textContent = t.title;
+    document.getElementById('fp-artist').textContent = t.artist;
+    updatePlayIcons(true); updateFavButton(); updateCoverUI(); renderTrackList();
+    saveKV('meray_last_track_v3', t.id);
+  }
+
+  function togglePlay() {
+    if (currentIndex < 0) return;
+    initAudioEngine();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    if (audio.paused) { audio.play(); updatePlayIcons(true); } else { audio.pause(); updatePlayIcons(false); }
+  }
+
+  function nextTrack() { if (tracks.length) playTrack(isShuffle ? Math.floor(Math.random() * tracks.length) : (currentIndex + 1) % tracks.length); }
+  function prevTrack() { if (tracks.length) playTrack((currentIndex - 1 + tracks.length) % tracks.length); }
+
+  audio.onended = () => { if (isRepeat) { audio.currentTime = 0; audio.play(); } else nextTrack(); };
+
+  document.getElementById('mini-player').onclick = () => document.getElementById('full-player').classList.add('open');
+  document.getElementById('close-fp-btn').onclick = () => document.getElementById('full-player').classList.remove('open');
+  document.getElementById('fp-play-btn').onclick = togglePlay;
+  document.getElementById('fp-next-btn').onclick = nextTrack;
+  document.getElementById('fp-prev-btn').onclick = prevTrack;
+  document.getElementById('fp-repeat-btn').onclick = e => { isRepeat = !isRepeat; e.currentTarget.classList.toggle('active', isRepeat); };
+  document.getElementById('fp-shuffle-btn').onclick = e => { isShuffle = !isShuffle; e.currentTarget.classList.toggle('active', isShuffle); };
+
+  document.getElementById('fp-fav-btn').onclick = () => {
+    if (currentIndex < 0) return;
+    const id = tracks[currentIndex].id;
+    if (favSet.has(id)) favSet.delete(id); else favSet.add(id);
+    saveKV('meray_favs_v3', Array.from(favSet));
+    updateFavButton(); renderTrackList();
+  };
+
+  async function setTrackCoverMedia(fileOrObj, isFromPicker = false) {
+    if (currentIndex < 0) return;
+    const t = tracks[currentIndex];
+    if (t.coverFile) await deleteNativeFile(t.coverFile);
+
+    const name = fileOrObj.name || 'cover';
+    const isVid = isVideoFileName(name) || (fileOrObj.type && fileOrObj.type.startsWith('video/')) || (fileOrObj.mimeType && fileOrObj.mimeType.startsWith('video/'));
+
+    if (isVid) {
+      const ext = (name.split('.').pop() || 'mp4').toLowerCase();
+      const fileName = 'cover_' + t.id + '_' + Date.now() + '.' + ext;
+      let url = '';
+      if (isFromPicker && fileOrObj.data) {
+        url = await saveBinaryFileNative(fileName, fileOrObj.data, true);
+      } else if (!isFromPicker) {
+        url = await saveBinaryFileNative(fileName, fileOrObj, false);
+      }
+      t.cover = url;
+      t.coverType = 'video';
+      t.coverFile = fileName;
+      persistTrackIndex();
+      updateCoverUI();
+      updateSystemNotification(t, !audio.paused);
+    } else {
+      let dataUrl = '';
+      if (isFromPicker && fileOrObj.data) {
+        const mime = fileOrObj.mimeType || 'image/jpeg';
+        dataUrl = 'data:' + mime + ';base64,' + fileOrObj.data;
+      } else {
+        dataUrl = await new Promise(res => {
+          const r = new FileReader();
+          r.onload = ev => res(ev.target.result);
+          r.readAsDataURL(fileOrObj);
+        });
+      }
+      t.cover = dataUrl;
+      t.coverType = 'image';
+      t.coverFile = '';
+      persistTrackIndex();
+      updateCoverUI();
+      updateSystemNotification(t, !audio.paused);
+    }
+  }
+
+  document.getElementById('fp-art-box').onclick = async () => {
+    if (currentIndex < 0) return;
+    const FilePicker = getCapPlugin('FilePicker');
+    if (FilePicker && FilePicker.pickFiles) {
+      try {
+        const res = await FilePicker.pickFiles({ types: ['image/*', 'video/*'], limit: 1, readData: true });
+        const f = res && res.files && res.files[0];
+        if (f && f.data) {
+          await setTrackCoverMedia(f, true);
+          return;
+        }
+      } catch (e) {}
+    }
+    document.getElementById('cover-input').click();
+  };
+
+  document.getElementById('cover-input').onchange = async e => {
+    const f = e.target.files[0];
+    if (f) await setTrackCoverMedia(f, false);
+    e.target.value = '';
+  };
+
+  function fmt(sec) { if (!isFinite(sec)) return '0:00'; return Math.floor(sec / 60) + ':' + String(Math.floor(sec % 60)).padStart(2, '0'); }
+
+  const fpSeek = document.getElementById('fp-seek');
+  audio.ontimeupdate = () => {
+    if (!audio.duration) return;
+    const pct = (audio.currentTime / audio.duration) * 100;
+    fpSeek.value = pct;
+    document.getElementById('mini-fill').style.width = pct + '%';
+    document.getElementById('mini-cur').textContent = fmt(audio.currentTime);
+    document.getElementById('mini-dur').textContent = fmt(audio.duration);
+    document.getElementById('fp-cur').textContent = fmt(audio.currentTime);
+    document.getElementById('fp-dur').textContent = fmt(audio.duration);
+  };
+  fpSeek.oninput = () => { if (audio.duration) audio.currentTime = (fpSeek.value / 100) * audio.duration; };
+
+  const themeSheet = document.getElementById('theme-sheet'), fxSheet = document.getElementById('fx-sheet');
+  document.getElementById('open-theme-btn').onclick = () => themeSheet.classList.add('open');
+  document.getElementById('close-theme-btn').onclick = () => themeSheet.classList.remove('open');
+  themeSheet.onclick = e => { if (e.target === themeSheet) themeSheet.classList.remove('open'); };
+  document.getElementById('open-fx-btn').onclick = () => fxSheet.classList.add('open');
+  document.getElementById('close-fx-btn').onclick = () => fxSheet.classList.remove('open');
+  fxSheet.onclick = e => { if (e.target === fxSheet) fxSheet.classList.remove('open'); };
+
+  document.getElementById('lang-ru-btn').onclick = () => applyLanguage('ru', true);
+  document.getElementById('lang-en-btn').onclick = () => applyLanguage('en', true);
+
+  document.querySelectorAll('.fx-tab').forEach(tab => {
+    tab.onclick = () => {
+      document.querySelectorAll('.fx-tab').forEach(t => t.classList.remove('active'));
+      document.querySelectorAll('.fx-pane').forEach(p => p.classList.remove('active'));
+      tab.classList.add('active'); document.getElementById('pane-' + tab.dataset.fx).classList.add('active');
+    };
+  });
+
+  function hexToRgbTriplet(hex) {
+    const r = parseInt(hex.slice(1,3),16), g = parseInt(hex.slice(3,5),16), b = parseInt(hex.slice(5,7),16);
+    return r + ',' + g + ',' + b;
+  }
+
+  function applyTheme(th, shouldSave = true) {
+    document.documentElement.style.setProperty('--bg', th.bg);
+    document.documentElement.style.setProperty('--panel-rgb', hexToRgbTriplet(th.panel));
+    document.documentElement.style.setProperty('--ui-opacity', th.uiOpacity);
+    document.documentElement.style.setProperty('--accent', th.accent);
+    document.documentElement.style.setProperty('--text', th.text);
+    document.documentElement.style.setProperty('--grad-c1', th.gradC1);
+    document.documentElement.style.setProperty('--grad-c2', th.gradC2);
+    document.documentElement.style.setProperty('--grad-strength', th.gradStrength);
+    document.documentElement.style.setProperty('--glow-strength', th.glow + 'px');
+    document.documentElement.style.setProperty('--glow-opacity', th.glowOp);
+    document.documentElement.style.setProperty('--blur', th.blur + 'px');
+    document.documentElement.style.setProperty('--dim', th.dim);
+
+    document.getElementById('ui-op-slider').value = th.uiOpacity;
+    document.getElementById('ui-op-val').textContent = Math.round(th.uiOpacity * 100) + '%';
+    document.getElementById('grad-str-slider').value = th.gradStrength;
+    document.getElementById('grad-str-val').textContent = Math.round(th.gradStrength * 100) + '%';
+    document.getElementById('col-grad1').value = th.gradC1;
+    document.getElementById('col-grad2').value = th.gradC2;
+
+    document.getElementById('col-bg').value = th.bg; document.getElementById('col-panel').value = th.panel;
+    document.getElementById('col-accent').value = th.accent; document.getElementById('col-text').value = th.text;
+    document.getElementById('glow-slider').value = th.glow; document.getElementById('glow-val').textContent = th.glow + ' px';
+    document.getElementById('glow-op-slider').value = th.glowOp; document.getElementById('glow-op-val').textContent = Math.round(th.glowOp * 100) + '%';
+    document.getElementById('blur-slider').value = th.blur; document.getElementById('blur-val').textContent = th.blur + ' px';
+    document.getElementById('dim-slider').value = th.dim; document.getElementById('dim-val').textContent = Math.round(th.dim * 100) + '%';
+
+    const wLayer = document.getElementById('wallpaper-layer');
+    const fpLayer = document.getElementById('fp-bg-clone');
+    const wVid = document.getElementById('wallpaper-video');
+    const fpVid = document.getElementById('fp-bg-video');
+
+    if (th.wallpaper && th.wallpaperType === 'video') {
+      wLayer.style.backgroundImage = 'none';
+      fpLayer.style.backgroundImage = 'none';
+      wVid.src = th.wallpaper;
+      fpVid.src = th.wallpaper;
+      wVid.style.display = 'block';
+      fpVid.style.display = 'block';
+      wVid.play().catch(() => {});
+      fpVid.play().catch(() => {});
+    } else {
+      wVid.pause(); fpVid.pause();
+      wVid.style.display = 'none'; fpVid.style.display = 'none';
+      const urlVal = th.wallpaper ? 'url(' + th.wallpaper + ')' : 'none';
+      wLayer.style.backgroundImage = urlVal;
+      fpLayer.style.backgroundImage = urlVal;
+    }
+
+    if (shouldSave) {
+      const toSave = { ...th };
+      if (toSave.wallpaperType === 'video') toSave.wallpaper = '';
+      saveKV(THEME_KEY, toSave);
+    }
+  }
+
+  document.getElementById('ui-op-slider').oninput = e => { currentTheme.uiOpacity = parseFloat(e.target.value); applyTheme(currentTheme, true); };
+  document.getElementById('grad-str-slider').oninput = e => { currentTheme.gradStrength = parseFloat(e.target.value); applyTheme(currentTheme, true); };
+  document.getElementById('col-grad1').oninput = e => { currentTheme.gradC1 = e.target.value; applyTheme(currentTheme, true); };
+  document.getElementById('col-grad2').oninput = e => { currentTheme.gradC2 = e.target.value; applyTheme(currentTheme, true); };
+
+  ['col-bg', 'col-panel', 'col-accent', 'col-text'].forEach(id => {
+    document.getElementById(id).oninput = e => { currentTheme[id.replace('col-', '')] = e.target.value; applyTheme(currentTheme, true); };
+  });
+  document.getElementById('glow-slider').oninput = e => { currentTheme.glow = parseInt(e.target.value); applyTheme(currentTheme, true); };
+  document.getElementById('glow-op-slider').oninput = e => { currentTheme.glowOp = parseFloat(e.target.value); applyTheme(currentTheme, true); };
+  document.getElementById('blur-slider').oninput = e => { currentTheme.blur = parseInt(e.target.value); applyTheme(currentTheme, true); };
+  document.getElementById('dim-slider').oninput = e => { currentTheme.dim = parseFloat(e.target.value); applyTheme(currentTheme, true); };
+
+  async function setWallpaperMedia(fileOrObj, isFromPicker = false) {
+    if (currentTheme.wallpaperFile) await deleteNativeFile(currentTheme.wallpaperFile);
+
+    const name = fileOrObj.name || 'wallpaper';
+    const isVid = isVideoFileName(name) || (fileOrObj.type && fileOrObj.type.startsWith('video/')) || (fileOrObj.mimeType && fileOrObj.mimeType.startsWith('video/'));
+
+    if (isVid) {
+      const ext = (name.split('.').pop() || 'mp4').toLowerCase();
+      const fileName = 'wall_' + Date.now() + '.' + ext;
+      let url = '';
+      if (isFromPicker && fileOrObj.data) {
+        url = await saveBinaryFileNative(fileName, fileOrObj.data, true);
+      } else if (!isFromPicker) {
+        url = await saveBinaryFileNative(fileName, fileOrObj, false);
+      }
+      currentTheme.wallpaper = url;
+      currentTheme.wallpaperType = 'video';
+      currentTheme.wallpaperFile = fileName;
+      applyTheme(currentTheme, true);
+    } else {
+      let dataUrl = '';
+      if (isFromPicker && fileOrObj.data) {
+        const mime = fileOrObj.mimeType || 'image/jpeg';
+        dataUrl = 'data:' + mime + ';base64,' + fileOrObj.data;
+      } else {
+        dataUrl = await new Promise(res => {
+          const r = new FileReader();
+          r.onload = ev => res(ev.target.result);
+          r.readAsDataURL(fileOrObj);
+        });
+      }
+      currentTheme.wallpaper = dataUrl;
+      currentTheme.wallpaperType = 'image';
+      currentTheme.wallpaperFile = '';
+      applyTheme(currentTheme, true);
+    }
+  }
+
+  document.getElementById('wall-pick-btn').onclick = async () => {
+    const FilePicker = getCapPlugin('FilePicker');
+    if (FilePicker && FilePicker.pickFiles) {
+      try {
+        const res = await FilePicker.pickFiles({ types: ['image/*', 'video/*'], limit: 1, readData: true });
+        const f = res && res.files && res.files[0];
+        if (f && f.data) {
+          await setWallpaperMedia(f, true);
+          return;
+        }
+      } catch (e) {}
+    }
+    document.getElementById('wall-input').click();
+  };
+
+  document.getElementById('wall-input').onchange = async e => {
+    const f = e.target.files[0];
+    if (f) await setWallpaperMedia(f, false);
+    e.target.value = '';
+  };
+
+  document.getElementById('clear-wall-btn').onclick = async () => {
+    if (currentTheme.wallpaperFile) await deleteNativeFile(currentTheme.wallpaperFile);
+    currentTheme.wallpaper = '';
+    currentTheme.wallpaperType = 'image';
+    currentTheme.wallpaperFile = '';
+    applyTheme(currentTheme, true);
+  };
+
+  document.getElementById('reset-theme-btn').onclick = async () => {
+    if (currentTheme.wallpaperFile) await deleteNativeFile(currentTheme.wallpaperFile);
+    const keptFont = currentTheme.fontMeta;
+    currentTheme = { ...defaultTheme, fontMeta: keptFont };
+    applyTheme(currentTheme, true);
+  };
+
+  applyTheme(currentTheme, false);
+  renderEqUI();
+  renderTrackList();
+
+  async function bootstrap() {
+    try {
+      const savedLang = await loadKV('meray_lang_v3', 'ru');
+      const savedTheme = await loadKV(THEME_KEY, defaultTheme);
+      currentTheme = { ...defaultTheme, ...savedTheme };
+      if (currentTheme.wallpaperType === 'video' && currentTheme.wallpaperFile) {
+        currentTheme.wallpaper = await resolveNativeFileUrl(currentTheme.wallpaperFile);
+      }
+      applyTheme(currentTheme, false);
+      applyLanguage(savedLang, false);
+      if (currentTheme.fontMeta) await applyCustomFont(currentTheme.fontMeta, false);
+
+      const savedFavs = await loadKV('meray_favs_v3', []);
+      favSet = new Set(savedFavs);
+
+      const savedFx = await loadKV('meray_fx_v3', fxState);
+      fxState = { ...fxState, ...savedFx };
+      speedSlider.value = fxState.speed; pitchSlider.value = fxState.pitch; linkPitchChk.checked = fxState.linkPitch;
+      revMix.value = fxState.revMix; revDelay.value = fxState.revDelay; revDecay.value = fxState.revDecay;
+      renderEqUI(); updateSpeedPitch(false); updateReverb(false);
+
+      const metaList = await loadKV('meray_tracks_meta_v4', []);
+      tracks = [];
+      for (const meta of metaList) {
+        const url = await resolveNativeFileUrl('audio_' + meta.id + '.bin');
+        if (url) {
+          let coverUrl = meta.cover || '';
+          if (meta.coverType === 'video' && meta.coverFile) {
+            coverUrl = await resolveNativeFileUrl(meta.coverFile);
+          }
+          tracks.push({
+            id: meta.id, full: meta.full, title: meta.title, artist: meta.artist,
+            url, cover: coverUrl, coverType: meta.coverType || 'image', coverFile: meta.coverFile || ''
+          });
+        }
+      }
+
+      const lastTrackId = await loadKV('meray_last_track_v3', null);
+      if (lastTrackId) {
+        const foundIdx = tracks.findIndex(t => t.id === lastTrackId);
+        if (foundIdx >= 0) {
+          currentIndex = foundIdx;
+          const t = tracks[foundIdx];
+          audio.src = t.url;
+          document.getElementById('mini-title').textContent = t.full;
+          document.getElementById('fp-title').textContent = t.title;
+          document.getElementById('fp-artist').textContent = t.artist;
+          updateFavButton(); updateCoverUI();
+        }
+      }
+      renderTrackList();
+    } catch (err) {
+      renderTrackList();
+    }
+  }
+
+  bootstrap();
+})();
+
 
 const revMix = document.getElementById('rev-mix-slider');
 const revDelay = document.getElementById('rev-delay-slider');
