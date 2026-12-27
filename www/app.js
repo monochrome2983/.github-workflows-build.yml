@@ -152,7 +152,7 @@
           track: track.title,
           artist: artistWithStatus,
           album: 'Meray',
-          cover: imgCover,
+          cover: '',
           isPlaying: isPlaying,
           dismissable: false,
           hasPrev: true,
