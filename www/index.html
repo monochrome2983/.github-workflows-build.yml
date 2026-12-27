@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>Meray</title>
+<style id="custom-font-style"></style>
 <style>
   :root {
     --bg: #0c0d12;
@@ -17,13 +18,14 @@
     --border: rgba(255, 255, 255, 0.07);
     --blur: 12px;
     --dim: 0.6;
+    --app-font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   }
   * {
     box-sizing: border-box;
     margin: 0;
     padding: 0;
     -webkit-tap-highlight-color: transparent;
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    font-family: var(--app-font);
   }
   body {
     background-color: var(--bg);
@@ -426,7 +428,7 @@
   input[type="range"].std-range { width: 100%; accent-color: #ffffff; height: 5px; }
   .chip-group { display: flex; flex-wrap: wrap; gap: 6px; }
   .chip {
-    padding: 6px 11px;
+    padding: 7px 12px;
     border-radius: 8px;
     border: 1px solid var(--border);
     background: rgba(255,255,255,0.05);
@@ -455,7 +457,7 @@
   .color-box input[type="color"] { width: 30px; height: 26px; border: none; background: transparent; cursor: pointer; }
 </style>
 </head>
-  <body>
+<body>
 
   <div id="wallpaper-layer"></div>
   <div id="wallpaper-dim"></div>
@@ -463,7 +465,7 @@
   <!-- MAIN SCREEN -->
   <div class="header">
     <div class="brand">Meray</div>
-    <button class="icon-btn" id="open-theme-btn" aria-label="Настройки темы">
+    <button class="icon-btn" id="open-theme-btn" aria-label="Settings">
       <svg class="icon" viewBox="0 0 24 24">
         <circle cx="12" cy="5" r="1.5" fill="currentColor"></circle>
         <circle cx="12" cy="12" r="1.5" fill="currentColor"></circle>
@@ -475,19 +477,19 @@
   <div class="main-body">
     <div class="toolbar-row">
       <div class="filter-pills">
-        <button class="pill-btn active" id="filter-all-btn">Все треки</button>
-        <button class="pill-btn" id="filter-fav-btn">Избранное</button>
+        <button class="pill-btn active" id="filter-all-btn" data-i18n="allTracks">Все треки</button>
+        <button class="pill-btn" id="filter-fav-btn" data-i18n="favorites">Избранное</button>
       </div>
-      <label class="add-files-btn">
-        <span>+ Добавить файлы</span>
-        <input type="file" id="files-input" multiple accept="audio/*" style="display:none;">
-      </label>
+      <button class="add-files-btn" id="add-files-btn" type="button">
+        <span data-i18n="addFiles">+ Добавить файлы</span>
+      </button>
+      <input type="file" id="files-input" multiple accept="audio/*,.mp3,.wav,.ogg,.flac,.m4a,.aac,.opus" style="display:none;">
     </div>
 
-    <input type="text" class="search-input" id="search-input" placeholder="Поиск по названию трека...">
+    <input type="text" class="search-input" id="search-input" data-i18n-placeholder="searchPlaceholder" placeholder="Поиск по названию трека...">
 
     <div class="track-list" id="track-list">
-      <div style="text-align:center; padding:45px 16px; color:var(--text-sec); font-size:13px;">
+      <div style="text-align:center; padding:45px 16px; color:var(--text-sec); font-size:13px;" data-i18n="loadingLibrary">
         Загрузка библиотеки...
       </div>
     </div>
@@ -495,7 +497,7 @@
 
   <!-- MINIMAL BOTTOM BAR -->
   <div class="mini-player" id="mini-player">
-    <div class="mini-title" id="mini-title">Нет активного трека</div>
+    <div class="mini-title" id="mini-title" data-i18n="noTrack">Нет активного трека</div>
     <div class="mini-progress-wrap">
       <span id="mini-cur">0:00</span>
       <div class="mini-bar-bg">
@@ -511,10 +513,10 @@
     <div class="fp-dim-clone" id="fp-dim-clone"></div>
 
     <div class="fp-top">
-      <button class="icon-btn" id="close-fp-btn" aria-label="Свернуть">
+      <button class="icon-btn" id="close-fp-btn" aria-label="Collapse">
         <svg class="icon" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"></polyline></svg>
       </button>
-      <button class="icon-btn" id="open-fx-btn" aria-label="Эквалайзер и эффекты">
+      <button class="icon-btn" id="open-fx-btn" aria-label="Audio FX">
         <svg class="icon" viewBox="0 0 24 24">
           <circle cx="5" cy="12" r="1.5" fill="currentColor"></circle>
           <circle cx="12" cy="12" r="1.5" fill="currentColor"></circle>
@@ -524,14 +526,14 @@
     </div>
 
     <div class="fp-art-wrap">
-      <label class="fp-art" id="fp-art-box" title="Нажми, чтобы выбрать обложку">
+      <label class="fp-art" id="fp-art-box" title="Cover">
         <div class="fp-art-placeholder" id="fp-art-placeholder">
           <svg class="icon" style="width:36px;height:36px;" viewBox="0 0 24 24">
             <path d="M9 18V5l12-2v13"></path>
             <circle cx="6" cy="18" r="3"></circle>
             <circle cx="18" cy="16" r="3"></circle>
           </svg>
-          <span>Обложка</span>
+          <span data-i18n="cover">Обложка</span>
         </div>
         <img id="fp-art-img" style="display:none;" alt="">
         <input type="file" id="cover-input" accept="image/*" style="display:none;">
@@ -541,10 +543,10 @@
     <div>
       <div class="fp-meta-row">
         <div class="fp-titles">
-          <div class="fp-song-title" id="fp-title">название песни</div>
-          <div class="fp-song-artist" id="fp-artist">автор</div>
+          <div class="fp-song-title" id="fp-title" data-i18n="defaultTitle">название песни</div>
+          <div class="fp-song-artist" id="fp-artist" data-i18n="defaultArtist">автор</div>
         </div>
-        <button class="fav-btn" id="fp-fav-btn" aria-label="В избранное">
+        <button class="fav-btn" id="fp-fav-btn" aria-label="Favorite">
           <svg class="icon" style="width:26px;height:26px;" viewBox="0 0 24 24">
             <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
           </svg>
@@ -560,7 +562,7 @@
       </div>
 
       <div class="fp-controls">
-        <button class="fp-ctrl-btn" id="fp-repeat-btn" aria-label="Повтор">
+        <button class="fp-ctrl-btn" id="fp-repeat-btn" aria-label="Repeat">
           <svg class="icon" viewBox="0 0 24 24">
             <polyline points="17 1 21 5 17 9"></polyline>
             <path d="M3 11V9a4 4 0 0 1 4-4h14"></path>
@@ -570,24 +572,24 @@
         </button>
 
         <div class="fp-center-btns">
-          <button class="fp-skip-btn" id="fp-prev-btn" aria-label="Предыдущий">
+          <button class="fp-skip-btn" id="fp-prev-btn" aria-label="Previous">
             <svg class="icon icon-fill" style="width:28px;height:28px;" viewBox="0 0 24 24">
               <path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"></path>
             </svg>
           </button>
-          <button class="fp-play-btn" id="fp-play-btn" aria-label="Воспроизвести">
+          <button class="fp-play-btn" id="fp-play-btn" aria-label="Play">
             <svg class="icon icon-fill" id="fp-play-icon" style="width:42px;height:42px;" viewBox="0 0 24 24">
               <path d="M8 5v14l11-7z"></path>
             </svg>
           </button>
-          <button class="fp-skip-btn" id="fp-next-btn" aria-label="Следующий">
+          <button class="fp-skip-btn" id="fp-next-btn" aria-label="Next">
             <svg class="icon icon-fill" style="width:28px;height:28px;" viewBox="0 0 24 24">
               <path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"></path>
             </svg>
           </button>
         </div>
 
-        <button class="fp-ctrl-btn" id="fp-shuffle-btn" aria-label="Перемешать">
+        <button class="fp-ctrl-btn" id="fp-shuffle-btn" aria-label="Shuffle">
           <svg class="icon" viewBox="0 0 24 24">
             <polyline points="16 3 21 3 21 8"></polyline>
             <line x1="4" y1="20" x2="21" y2="3"></line>
@@ -600,17 +602,39 @@
     </div>
   </div>
 
-  <!-- MODAL 1: THEME & GLOW SETTINGS -->
+  <!-- MODAL 1: THEME, FONT, LANGUAGE & GLOW SETTINGS -->
   <div class="sheet-backdrop" id="theme-sheet">
     <div class="sheet">
       <div class="sheet-head">
-        <span>Оформление и свечение</span>
+        <span data-i18n="themeTitle">Оформление и свечение</span>
         <button class="icon-btn" id="close-theme-btn">✕</button>
       </div>
 
       <div>
         <div class="setting-row">
-          <span>Сила свечения (Glow)</span>
+          <span data-i18n="language">Язык / Language</span>
+        </div>
+        <div class="chip-group">
+          <button class="chip active" id="lang-ru-btn" type="button">Русский</button>
+          <button class="chip" id="lang-en-btn" type="button">English</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="setting-row">
+          <span data-i18n="customFont">Свой шрифт</span>
+          <span class="setting-val" id="font-name-val" data-i18n="fontDefault">Системный</span>
+        </div>
+        <div class="chip-group">
+          <button class="chip" id="font-pick-btn" type="button" data-i18n="uploadFont">Загрузить шрифт (.ttf/.otf/.woff)</button>
+          <button class="chip" id="font-reset-btn" type="button" data-i18n="resetFont">Сбросить шрифт</button>
+          <input type="file" id="font-input" accept=".ttf,.otf,.woff,.woff2,font/*,application/font-woff,application/octet-stream" style="display:none;">
+        </div>
+      </div>
+
+      <div>
+        <div class="setting-row">
+          <span data-i18n="glowStrength">Сила свечения (Glow)</span>
           <span class="setting-val" id="glow-val">18 px</span>
         </div>
         <input type="range" class="std-range" id="glow-slider" min="0" max="45" step="1" value="18">
@@ -618,7 +642,7 @@
 
       <div>
         <div class="setting-row">
-          <span>Яркость свечения</span>
+          <span data-i18n="glowOpacity">Яркость свечения</span>
           <span class="setting-val" id="glow-op-val">35%</span>
         </div>
         <input type="range" class="std-range" id="glow-op-slider" min="0" max="1" step="0.05" value="0.35">
@@ -626,26 +650,26 @@
 
       <div class="color-grid">
         <div class="color-box">
-          <span>Фон</span>
+          <span data-i18n="colBg">Фон</span>
           <input type="color" id="col-bg" value="#0c0d12">
         </div>
         <div class="color-box">
-          <span>Разделы</span>
+          <span data-i18n="colPanel">Разделы</span>
           <input type="color" id="col-panel" value="#161822">
         </div>
         <div class="color-box">
-          <span>Акцент</span>
+          <span data-i18n="colAccent">Акцент</span>
           <input type="color" id="col-accent" value="#ffffff">
         </div>
         <div class="color-box">
-          <span>Текст</span>
+          <span data-i18n="colText">Текст</span>
           <input type="color" id="col-text" value="#f4f5f8">
         </div>
       </div>
 
       <div>
         <div class="setting-row">
-          <span>Размытие обоев</span>
+          <span data-i18n="blur">Размытие обоев</span>
           <span class="setting-val" id="blur-val">12 px</span>
         </div>
         <input type="range" class="std-range" id="blur-slider" min="0" max="30" step="1" value="12">
@@ -653,7 +677,7 @@
 
       <div>
         <div class="setting-row">
-          <span>Затемнение обоев</span>
+          <span data-i18n="dim">Затемнение обоев</span>
           <span class="setting-val" id="dim-val">60%</span>
         </div>
         <input type="range" class="std-range" id="dim-slider" min="0" max="0.95" step="0.05" value="0.60">
@@ -661,11 +685,11 @@
 
       <div class="chip-group">
         <label class="chip" style="cursor:pointer;">
-          Выбрать обои на фон
+          <span data-i18n="chooseWall">Выбрать обои на фон</span>
           <input type="file" id="wall-input" accept="image/*" style="display:none;">
         </label>
-        <button class="chip" id="clear-wall-btn">Убрать обои</button>
-        <button class="chip" id="reset-theme-btn">Сбросить всё</button>
+        <button class="chip" id="clear-wall-btn" type="button" data-i18n="clearWall">Убрать обои</button>
+        <button class="chip" id="reset-theme-btn" type="button" data-i18n="resetAll">Сбросить всё</button>
       </div>
     </div>
   </div>
@@ -674,31 +698,31 @@
   <div class="sheet-backdrop" id="fx-sheet">
     <div class="sheet">
       <div class="sheet-head">
-        <span>Настройки звука</span>
+        <span data-i18n="fxTitle">Настройки звука</span>
         <button class="icon-btn" id="close-fx-btn">✕</button>
       </div>
 
       <div class="fx-tabs">
-        <div class="fx-tab active" data-fx="eq">Эквалайзер</div>
-        <div class="fx-tab" data-fx="speed">Speed / Pitch</div>
-        <div class="fx-tab" data-fx="reverb">Reverb / Эхо</div>
+        <div class="fx-tab active" data-fx="eq" data-i18n="eqTab">Эквалайзер</div>
+        <div class="fx-tab" data-fx="speed" data-i18n="speedTab">Speed / Pitch</div>
+        <div class="fx-tab" data-fx="reverb" data-i18n="reverbTab">Reverb / Эхо</div>
       </div>
 
       <!-- Pane 1: EQ -->
       <div class="fx-pane active" id="pane-eq">
         <div class="setting-row">
           <div class="chip-group">
-            <button class="chip active" id="eq-5-btn">5 полос</button>
-            <button class="chip" id="eq-10-btn">10 полос</button>
+            <button class="chip active" id="eq-5-btn" type="button" data-i18n="bands5">5 полос</button>
+            <button class="chip" id="eq-10-btn" type="button" data-i18n="bands10">10 полос</button>
           </div>
-          <button class="chip" id="eq-reset-btn">Сброс</button>
+          <button class="chip" id="eq-reset-btn" type="button" data-i18n="reset">Сброс</button>
         </div>
         <div class="eq-grid" id="eq-grid"></div>
         <div class="chip-group">
-          <button class="chip" onclick="applyEqPreset('flat')">Flat</button>
-          <button class="chip" onclick="applyEqPreset('bass')">Bass Boost</button>
-          <button class="chip" onclick="applyEqPreset('vocal')">Vocal</button>
-          <button class="chip" onclick="applyEqPreset('club')">Electronic</button>
+          <button class="chip" type="button" onclick="applyEqPreset('flat')">Flat</button>
+          <button class="chip" type="button" onclick="applyEqPreset('bass')">Bass Boost</button>
+          <button class="chip" type="button" onclick="applyEqPreset('vocal')">Vocal</button>
+          <button class="chip" type="button" onclick="applyEqPreset('club')">Electronic</button>
         </div>
       </div>
 
@@ -706,29 +730,29 @@
       <div class="fx-pane" id="pane-speed">
         <div>
           <div class="setting-row">
-            <span>Скорость (Speed)</span>
+            <span data-i18n="speedLbl">Скорость (Speed)</span>
             <span class="setting-val" id="speed-val">1.00x</span>
           </div>
           <input type="range" class="std-range" id="speed-slider" min="0.50" max="1.50" step="0.01" value="1.00">
         </div>
 
         <div class="chip-group">
-          <button class="chip" onclick="setSpeed(0.85)">0.85x</button>
-          <button class="chip" onclick="setSpeed(0.90)">0.90x</button>
-          <button class="chip" onclick="setSpeed(0.95)">0.95x</button>
-          <button class="chip active" onclick="setSpeed(1.00)">1.00x</button>
-          <button class="chip" onclick="setSpeed(1.15)">1.15x</button>
-          <button class="chip" onclick="setSpeed(1.25)">1.25x</button>
+          <button class="chip" type="button" onclick="setSpeed(0.85)">0.85x</button>
+          <button class="chip" type="button" onclick="setSpeed(0.90)">0.90x</button>
+          <button class="chip" type="button" onclick="setSpeed(0.95)">0.95x</button>
+          <button class="chip active" type="button" onclick="setSpeed(1.00)">1.00x</button>
+          <button class="chip" type="button" onclick="setSpeed(1.15)">1.15x</button>
+          <button class="chip" type="button" onclick="setSpeed(1.25)">1.25x</button>
         </div>
 
         <div class="setting-row" style="margin-top:6px;">
-          <span>Связать Pitch со скоростью</span>
+          <span data-i18n="linkPitch">Связать Pitch со скоростью</span>
           <input type="checkbox" id="link-pitch-chk" checked style="width:18px;height:18px;accent-color:#fff;">
         </div>
 
         <div>
           <div class="setting-row">
-            <span>Тон (Pitch)</span>
+            <span data-i18n="pitchLbl">Тон (Pitch)</span>
             <span class="setting-val" id="pitch-val">0.00</span>
           </div>
           <input type="range" class="std-range" id="pitch-slider" min="-0.50" max="0.50" step="0.01" value="0.00">
@@ -739,7 +763,7 @@
       <div class="fx-pane" id="pane-reverb">
         <div>
           <div class="setting-row">
-            <span>Сила эха (Mix)</span>
+            <span data-i18n="revMix">Сила эха (Mix)</span>
             <span class="setting-val" id="rev-mix-val">0%</span>
           </div>
           <input type="range" class="std-range" id="rev-mix-slider" min="0" max="1" step="0.01" value="0">
@@ -747,7 +771,7 @@
 
         <div>
           <div class="setting-row">
-            <span>Задержка (Delay)</span>
+            <span data-i18n="revDelay">Задержка (Delay)</span>
             <span class="setting-val" id="rev-delay-val">0.18 с</span>
           </div>
           <input type="range" class="std-range" id="rev-delay-slider" min="0.02" max="0.80" step="0.01" value="0.18">
@@ -755,17 +779,17 @@
 
         <div>
           <div class="setting-row">
-            <span>Затухание хвоста (Decay)</span>
+            <span data-i18n="revDecay">Затухание хвоста (Decay)</span>
             <span class="setting-val" id="rev-decay-val">45%</span>
           </div>
           <input type="range" class="std-range" id="rev-decay-slider" min="0" max="0.88" step="0.01" value="0.45">
         </div>
 
         <div class="chip-group">
-          <button class="chip" onclick="applyReverbPreset(0, 0.18, 0.45)">Выкл</button>
-          <button class="chip" onclick="applyReverbPreset(0.35, 0.08, 0.40)">Room</button>
-          <button class="chip" onclick="applyReverbPreset(0.55, 0.22, 0.65)">Hall</button>
-          <button class="chip" onclick="applyReverbPreset(0.65, 0.38, 0.78)">Deep Echo</button>
+          <button class="chip" type="button" onclick="applyReverbPreset(0, 0.18, 0.45)" data-i18n="off">Выкл</button>
+          <button class="chip" type="button" onclick="applyReverbPreset(0.35, 0.08, 0.40)">Room</button>
+          <button class="chip" type="button" onclick="applyReverbPreset(0.55, 0.22, 0.65)">Hall</button>
+          <button class="chip" type="button" onclick="applyReverbPreset(0.65, 0.38, 0.78)">Deep Echo</button>
         </div>
       </div>
     </div>
@@ -781,6 +805,131 @@
   let filterMode = 'all';
   let isShuffle = false;
   let isRepeat = false;
+  let currentLang = 'ru';
+
+  const I18N = {
+    ru: {
+      allTracks: 'Все треки',
+      favorites: 'Избранное',
+      addFiles: '+ Добавить файлы',
+      searchPlaceholder: 'Поиск по названию трека...',
+      loadingLibrary: 'Загрузка библиотеки...',
+      emptyLibrary: 'Нажми «+ Добавить файлы», чтобы загрузить музыку',
+      nothingFound: 'Ничего не найдено',
+      noTrack: 'Нет активного трека',
+      cover: 'Обложка',
+      defaultTitle: 'название песни',
+      defaultArtist: 'автор',
+      unknownArtist: 'Неизвестный исполнитель',
+      themeTitle: 'Оформление и свечение',
+      language: 'Язык / Language',
+      customFont: 'Свой шрифт',
+      fontDefault: 'Системный',
+      uploadFont: 'Загрузить шрифт (.ttf/.otf/.woff)',
+      resetFont: 'Сбросить шрифт',
+      glowStrength: 'Сила свечения (Glow)',
+      glowOpacity: 'Яркость свечения',
+      colBg: 'Фон',
+      colPanel: 'Разделы',
+      colAccent: 'Акцент',
+      colText: 'Текст',
+      blur: 'Размытие обоев',
+      dim: 'Затемнение обоев',
+      chooseWall: 'Выбрать обои на фон',
+      clearWall: 'Убрать обои',
+      resetAll: 'Сбросить всё',
+      fxTitle: 'Настройки звука',
+      eqTab: 'Эквалайзер',
+      speedTab: 'Speed / Pitch',
+      reverbTab: 'Reverb / Эхо',
+      bands5: '5 полос',
+      bands10: '10 полос',
+      reset: 'Сброс',
+      speedLbl: 'Скорость (Speed)',
+      linkPitch: 'Связать Pitch со скоростью',
+      pitchLbl: 'Тон (Pitch)',
+      revMix: 'Сила эха (Mix)',
+      revDelay: 'Задержка (Delay)',
+      revDecay: 'Затухание хвоста (Decay)',
+      off: 'Выкл',
+      secUnit: 'с'
+    },
+    en: {
+      allTracks: 'All tracks',
+      favorites: 'Favorites',
+      addFiles: '+ Add files',
+      searchPlaceholder: 'Search by track name...',
+      loadingLibrary: 'Loading library...',
+      emptyLibrary: 'Tap "+ Add files" to import music',
+      nothingFound: 'Nothing found',
+      noTrack: 'No active track',
+      cover: 'Cover',
+      defaultTitle: 'song title',
+      defaultArtist: 'artist',
+      unknownArtist: 'Unknown artist',
+      themeTitle: 'Theme & Glow',
+      language: 'Language / Язык',
+      customFont: 'Custom font',
+      fontDefault: 'System',
+      uploadFont: 'Upload font (.ttf/.otf/.woff)',
+      resetFont: 'Reset font',
+      glowStrength: 'Glow strength',
+      glowOpacity: 'Glow opacity',
+      colBg: 'Background',
+      colPanel: 'Panels',
+      colAccent: 'Accent',
+      colText: 'Text',
+      blur: 'Wallpaper blur',
+      dim: 'Wallpaper dim',
+      chooseWall: 'Choose wallpaper',
+      clearWall: 'Remove wallpaper',
+      resetAll: 'Reset all',
+      fxTitle: 'Audio FX',
+      eqTab: 'Equalizer',
+      speedTab: 'Speed / Pitch',
+      reverbTab: 'Reverb / Echo',
+      bands5: '5 bands',
+      bands10: '10 bands',
+      reset: 'Reset',
+      speedLbl: 'Speed',
+      linkPitch: 'Link Pitch to Speed',
+      pitchLbl: 'Pitch',
+      revMix: 'Echo mix',
+      revDelay: 'Delay',
+      revDecay: 'Decay',
+      off: 'Off',
+      secUnit: 's'
+    }
+  };
+
+  function tStr(key) {
+    return (I18N[currentLang] && I18N[currentLang][key]) || I18N.ru[key] || key;
+  }
+
+  function applyLanguage(lang, shouldSave = true) {
+    currentLang = lang === 'en' ? 'en' : 'ru';
+    document.documentElement.lang = currentLang;
+    document.getElementById('lang-ru-btn').classList.toggle('active', currentLang === 'ru');
+    document.getElementById('lang-en-btn').classList.toggle('active', currentLang === 'en');
+
+    document.querySelectorAll('[data-i18n]').forEach(el => {
+      el.textContent = tStr(el.dataset.i18n);
+    });
+    document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
+      el.placeholder = tStr(el.dataset.i18nPlaceholder);
+    });
+
+    if (currentIndex < 0) {
+      document.getElementById('mini-title').textContent = tStr('noTrack');
+      document.getElementById('fp-title').textContent = tStr('defaultTitle');
+      document.getElementById('fp-artist').textContent = tStr('defaultArtist');
+    }
+    const fontMeta = currentTheme.fontMeta;
+    document.getElementById('font-name-val').textContent = (fontMeta && fontMeta.name) ? fontMeta.name : tStr('fontDefault');
+    updateReverb(false);
+    renderTrackList();
+    if (shouldSave) saveKV('meray_lang_v3', currentLang);
+  }
 
   // ==========================================
   // NATIVE CAPACITOR STORAGE (Filesystem + Preferences)
@@ -793,18 +942,11 @@
     const json = JSON.stringify(val);
     try { localStorage.setItem(key, json); } catch (e) {}
     const Prefs = getCapPlugin('Preferences');
-    if (Prefs) {
-      try { await Prefs.set({ key: key, value: json }); } catch (e) {}
-    }
+    if (Prefs) { try { await Prefs.set({ key: key, value: json }); } catch (e) {} }
     const FS = getCapPlugin('Filesystem');
     if (FS) {
       try {
-        await FS.writeFile({
-          path: 'meray_kv_' + key + '.json',
-          data: json,
-          directory: 'DATA',
-          encoding: 'utf8'
-        });
+        await FS.writeFile({ path: 'meray_kv_' + key + '.json', data: json, directory: 'DATA', encoding: 'utf8' });
       } catch (e) {}
     }
   }
@@ -820,11 +962,7 @@
     const FS = getCapPlugin('Filesystem');
     if (FS) {
       try {
-        const res = await FS.readFile({
-          path: 'meray_kv_' + key + '.json',
-          directory: 'DATA',
-          encoding: 'utf8'
-        });
+        const res = await FS.readFile({ path: 'meray_kv_' + key + '.json', directory: 'DATA', encoding: 'utf8' });
         if (res && res.data) return JSON.parse(res.data);
       } catch (e) {}
     }
@@ -850,125 +988,227 @@
 
   async function saveAudioFileNative(id, file) {
     const FS = getCapPlugin('Filesystem');
-    if (!FS || !window.Capacitor || !window.Capacitor.convertFileSrc) {
-      return URL.createObjectURL(file);
-    }
+    if (!FS || !window.Capacitor || !window.Capacitor.convertFileSrc) return URL.createObjectURL(file);
     try {
       const base64 = await fileToBase64(file);
-      const fileName = 'audio_' + id + '.bin';
-      const written = await FS.writeFile({
-        path: fileName,
-        data: base64,
-        directory: 'DATA'
-      });
+      const written = await FS.writeFile({ path: 'audio_' + id + '.bin', data: base64, directory: 'DATA' });
       return window.Capacitor.convertFileSrc(written.uri);
-    } catch (e) {
-      return URL.createObjectURL(file);
-    }
+    } catch (e) { return URL.createObjectURL(file); }
   }
 
   async function resolveAudioUrlNative(id) {
     const FS = getCapPlugin('Filesystem');
     if (!FS || !window.Capacitor || !window.Capacitor.convertFileSrc) return '';
     try {
-      const res = await FS.getUri({
-        path: 'audio_' + id + '.bin',
-        directory: 'DATA'
-      });
+      const res = await FS.getUri({ path: 'audio_' + id + '.bin', directory: 'DATA' });
       return window.Capacitor.convertFileSrc(res.uri);
-    } catch (e) {
-      return '';
-    }
+    } catch (e) { return ''; }
   }
 
   async function deleteAudioFileNative(id) {
     const FS = getCapPlugin('Filesystem');
     if (!FS) return;
-    try {
-      await FS.deleteFile({ path: 'audio_' + id + '.bin', directory: 'DATA' });
-    } catch (e) {}
+    try { await FS.deleteFile({ path: 'audio_' + id + '.bin', directory: 'DATA' }); } catch (e) {}
   }
 
   function persistTrackIndex() {
-    const metaList = tracks.map(t => ({
-      id: t.id,
-      full: t.full,
-      title: t.title,
-      artist: t.artist,
-      cover: t.cover || ''
-    }));
+    const metaList = tracks.map(t => ({ id: t.id, full: t.full, title: t.title, artist: t.artist, cover: t.cover || '' }));
     saveKV('meray_tracks_meta_v3', metaList);
   }
+
+  // ==========================================
+  // CUSTOM FONT STORAGE & APPLICATION
+  // ==========================================
+  async function applyCustomFont(fontMeta, shouldSave = true) {
+    const styleEl = document.getElementById('custom-font-style');
+    const nameEl = document.getElementById('font-name-val');
+    if (!fontMeta || !fontMeta.path) {
+      styleEl.textContent = '';
+      document.documentElement.style.setProperty('--app-font', '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif');
+      nameEl.textContent = tStr('fontDefault');
+      currentTheme.fontMeta = null;
+      if (shouldSave) saveKV(THEME_KEY, currentTheme);
+      return;
+    }
+
+    let fontUrl = fontMeta.dataUrl || '';
+    const FS = getCapPlugin('Filesystem');
+    if (FS && window.Capacitor && window.Capacitor.convertFileSrc) {
+      try {
+        const uriRes = await FS.getUri({ path: fontMeta.path, directory: 'DATA' });
+        fontUrl = window.Capacitor.convertFileSrc(uriRes.uri);
+      } catch (e) {}
+    }
+
+    if (fontUrl) {
+      const familyName = 'MerayCustomFont_' + (fontMeta.id || 'user');
+      styleEl.textContent = `@font-face { font-family: '${familyName}'; src: url('${fontUrl}'); font-display: swap; }`;
+      document.documentElement.style.setProperty('--app-font', `'${familyName}', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`);
+      nameEl.textContent = fontMeta.name || tStr('fontDefault');
+      currentTheme.fontMeta = { id: fontMeta.id, name: fontMeta.name, path: fontMeta.path };
+      if (shouldSave) saveKV(THEME_KEY, currentTheme);
+    }
+  }
+
+  async function handleFontFile(file) {
+    if (!file) return;
+    const id = 'font_' + Date.now();
+    const ext = (file.name.split('.').pop() || 'ttf').toLowerCase();
+    const path = id + '.' + ext;
+    const base64 = await fileToBase64(file);
+    const FS = getCapPlugin('Filesystem');
+    let dataUrl = '';
+    if (FS) {
+      try { await FS.writeFile({ path: path, data: base64, directory: 'DATA' }); } catch (e) {}
+    }
+    if (!FS || !window.Capacitor || !window.Capacitor.convertFileSrc) {
+      dataUrl = 'data:font/' + ext + ';base64,' + base64;
+    }
+    await applyCustomFont({ id, name: file.name, path, dataUrl }, true);
+  }
+
+  document.getElementById('font-pick-btn').onclick = async () => {
+    const FilePicker = getCapPlugin('FilePicker');
+    if (FilePicker && FilePicker.pickFiles) {
+      try {
+        const res = await FilePicker.pickFiles({ limit: 1, readData: true });
+        const f = res && res.files && res.files[0];
+        if (f && f.data) {
+          const id = 'font_' + Date.now();
+          const name = f.name || 'custom.ttf';
+          const ext = (name.split('.').pop() || 'ttf').toLowerCase();
+          const path = id + '.' + ext;
+          const FS = getCapPlugin('Filesystem');
+          if (FS) { try { await FS.writeFile({ path, data: f.data, directory: 'DATA' }); } catch (e) {} }
+          await applyCustomFont({ id, name, path, dataUrl: 'data:font/' + ext + ';base64,' + f.data }, true);
+          return;
+        }
+      } catch (e) {}
+    }
+    document.getElementById('font-input').click();
+  };
+
+  document.getElementById('font-input').onchange = async e => {
+    const f = e.target.files[0];
+    if (f) await handleFontFile(f);
+    e.target.value = '';
+  };
+
+  document.getElementById('font-reset-btn').onclick = () => applyCustomFont(null, true);
+
+  // ==========================================
+  // MULTIPLE AUDIO FILES PICKER (Native + Web)
+  // ==========================================
+  function parseTrackName(rawName) {
+    const clean = rawName.replace(/\.[^/.]+$/, '');
+    const parts = clean.split(/\s+[-–—]\s+/);
+    if (parts.length >= 2) return { artist: parts[0].trim(), title: parts.slice(1).join(' - ').trim(), full: clean };
+    return { artist: tStr('unknownArtist'), title: clean, full: clean };
+  }
+
+  async function importAudioFiles(fileList) {
+    const files = Array.from(fileList).filter(f =>
+      (f.type && f.type.startsWith('audio/')) || /\.(mp3|wav|ogg|flac|m4a|aac|opus)$/i.test(f.name)
+    );
+    if (!files.length) return;
+
+    for (const file of files) {
+      const parsed = parseTrackName(file.name);
+      const id = 'trk_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+      const playableUrl = await saveAudioFileNative(id, file);
+      tracks.push({ id, full: parsed.full, title: parsed.title, artist: parsed.artist, url: playableUrl, cover: '' });
+    }
+
+    persistTrackIndex();
+    renderTrackList();
+    if (currentIndex === -1 && tracks.length > 0) playTrack(0);
+  }
+
+  document.getElementById('add-files-btn').onclick = async () => {
+    const FilePicker = getCapPlugin('FilePicker');
+    if (FilePicker && FilePicker.pickFiles) {
+      try {
+        const res = await FilePicker.pickFiles({
+          types: ['audio/*'],
+          multiple: true,
+          readData: true
+        });
+        const picked = (res && res.files) || [];
+        if (picked.length > 0) {
+          const FS = getCapPlugin('Filesystem');
+          for (const f of picked) {
+            const name = f.name || 'track.mp3';
+            if (!/\.(mp3|wav|ogg|flac|m4a|aac|opus)$/i.test(name) && !(f.mimeType && f.mimeType.startsWith('audio/'))) continue;
+            const parsed = parseTrackName(name);
+            const id = 'trk_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+            let playableUrl = '';
+            if (f.data && FS && window.Capacitor && window.Capacitor.convertFileSrc) {
+              const written = await FS.writeFile({ path: 'audio_' + id + '.bin', data: f.data, directory: 'DATA' });
+              playableUrl = window.Capacitor.convertFileSrc(written.uri);
+            } else if (f.data) {
+              playableUrl = 'data:audio/mpeg;base64,' + f.data;
+            } else if (f.path && window.Capacitor && window.Capacitor.convertFileSrc) {
+              playableUrl = window.Capacitor.convertFileSrc(f.path);
+            }
+            if (playableUrl) {
+              tracks.push({ id, full: parsed.full, title: parsed.title, artist: parsed.artist, url: playableUrl, cover: '' });
+            }
+          }
+          persistTrackIndex();
+          renderTrackList();
+          if (currentIndex === -1 && tracks.length > 0) playTrack(0);
+          return;
+        }
+      } catch (e) {}
+    }
+    document.getElementById('files-input').click();
+  };
+
+  document.getElementById('files-input').onchange = async e => {
+    await importAudioFiles(e.target.files);
+    e.target.value = '';
+  };
 
   // ==========================================
   // NATIVE ANDROID MEDIA NOTIFICATION (MusicControls)
   // ==========================================
   let musicControlsReady = false;
-
   function initNativeMusicControls() {
     if (musicControlsReady) return;
     const MC = window.MusicControls || (window.cordova && window.cordova.plugins && window.cordova.plugins.MusicControls);
     if (!MC) return;
     musicControlsReady = true;
-
     MC.subscribe(action => {
       let msg = action;
       try { msg = JSON.parse(action).message; } catch (e) {}
-      if (msg === 'music-controls-pause') {
-        audio.pause();
-        updatePlayIcons(false);
-      } else if (msg === 'music-controls-play') {
-        audio.play();
-        updatePlayIcons(true);
-      } else if (msg === 'music-controls-next') {
-        nextTrack();
-      } else if (msg === 'music-controls-previous') {
-        prevTrack();
-      } else if (msg === 'music-controls-destroy') {
-        audio.pause();
-        updatePlayIcons(false);
-      }
+      if (msg === 'music-controls-pause') { audio.pause(); updatePlayIcons(false); }
+      else if (msg === 'music-controls-play') { audio.play(); updatePlayIcons(true); }
+      else if (msg === 'music-controls-next') nextTrack();
+      else if (msg === 'music-controls-previous') prevTrack();
+      else if (msg === 'music-controls-destroy') { audio.pause(); updatePlayIcons(false); }
     });
     MC.listen();
   }
 
   function updateSystemNotification(track, isPlaying) {
     if (!track) return;
-
-    // 1. Native Android Notification via MusicControls
     const MC = window.MusicControls || (window.cordova && window.cordova.plugins && window.cordova.plugins.MusicControls);
     if (MC) {
       initNativeMusicControls();
       try {
         MC.create({
-          track: track.title,
-          artist: track.artist,
-          album: 'Meray',
-          cover: track.cover || '',
-          isPlaying: isPlaying,
-          dismissable: false,
-          hasPrev: true,
-          hasNext: true,
-          hasClose: true,
-          ticker: 'Meray: ' + track.full,
-          playIcon: 'media_play',
-          pauseIcon: 'media_pause',
-          prevIcon: 'media_prev',
-          nextIcon: 'media_next',
-          closeIcon: 'media_close',
-          notificationIcon: 'notification'
+          track: track.title, artist: track.artist, album: 'Meray', cover: track.cover || '',
+          isPlaying, dismissable: false, hasPrev: true, hasNext: true, hasClose: true,
+          ticker: 'Meray: ' + track.full, playIcon: 'media_play', pauseIcon: 'media_pause',
+          prevIcon: 'media_prev', nextIcon: 'media_next', closeIcon: 'media_close', notificationIcon: 'notification'
         }, () => {}, () => {});
         MC.updateIsPlaying(isPlaying);
       } catch (e) {}
     }
-
-    // 2. Standard MediaSession API fallback
     if ('mediaSession' in navigator) {
       try {
         navigator.mediaSession.metadata = new MediaMetadata({
-          title: track.title,
-          artist: track.artist,
-          album: 'Meray',
+          title: track.title, artist: track.artist, album: 'Meray',
           artwork: track.cover ? [{ src: track.cover, sizes: '512x512', type: 'image/png' }] : []
         });
         navigator.mediaSession.playbackState = isPlaying ? 'playing' : 'paused';
@@ -986,19 +1226,10 @@
   let favSet = new Set();
   let audioCtx = null, sourceNode = null, eqNodes = [];
   let dryGain = null, wetGain = null, delayNode = null, feedbackGain = null, reverbFilter = null;
-
   let fxState = {
-    eqMode: 5,
-    eqGains5: [0, 0, 0, 0, 0],
-    eqGains10: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-    speed: 1.00,
-    pitch: 0.00,
-    linkPitch: true,
-    revMix: 0,
-    revDelay: 0.18,
-    revDecay: 0.45
+    eqMode: 5, eqGains5: [0,0,0,0,0], eqGains10: [0,0,0,0,0,0,0,0,0,0],
+    speed: 1.00, pitch: 0.00, linkPitch: true, revMix: 0, revDelay: 0.18, revDecay: 0.45
   };
-
   const FREQS_5 = [60, 230, 910, 3600, 14000];
   const FREQS_10 = [32, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
 
@@ -1009,45 +1240,28 @@
     const AC = window.AudioContext || window.webkitAudioContext;
     audioCtx = new AC();
     sourceNode = audioCtx.createMediaElementSource(audio);
-
     eqNodes = FREQS_10.map(freq => {
       const f = audioCtx.createBiquadFilter();
-      f.type = 'peaking';
-      f.frequency.value = freq;
-      f.Q.value = 1.4;
-      f.gain.value = 0;
+      f.type = 'peaking'; f.frequency.value = freq; f.Q.value = 1.4; f.gain.value = 0;
       return f;
     });
-
     sourceNode.connect(eqNodes[0]);
     for (let i = 0; i < eqNodes.length - 1; i++) eqNodes[i].connect(eqNodes[i + 1]);
     const lastEq = eqNodes[eqNodes.length - 1];
 
-    dryGain = audioCtx.createGain();
-    wetGain = audioCtx.createGain();
-    delayNode = audioCtx.createDelay(2.0);
-    feedbackGain = audioCtx.createGain();
+    dryGain = audioCtx.createGain(); wetGain = audioCtx.createGain();
+    delayNode = audioCtx.createDelay(2.0); feedbackGain = audioCtx.createGain();
     reverbFilter = audioCtx.createBiquadFilter();
+    dryGain.gain.value = 1.0; wetGain.gain.value = 0.0;
+    delayNode.delayTime.value = 0.18; feedbackGain.gain.value = 0.45;
+    reverbFilter.type = 'lowpass'; reverbFilter.frequency.value = 3200;
 
-    dryGain.gain.value = 1.0;
-    wetGain.gain.value = 0.0;
-    delayNode.delayTime.value = 0.18;
-    feedbackGain.gain.value = 0.45;
-    reverbFilter.type = 'lowpass';
-    reverbFilter.frequency.value = 3200;
+    lastEq.connect(dryGain); dryGain.connect(audioCtx.destination);
+    lastEq.connect(delayNode); delayNode.connect(reverbFilter);
+    reverbFilter.connect(feedbackGain); feedbackGain.connect(delayNode);
+    reverbFilter.connect(wetGain); wetGain.connect(audioCtx.destination);
 
-    lastEq.connect(dryGain);
-    dryGain.connect(audioCtx.destination);
-
-    lastEq.connect(delayNode);
-    delayNode.connect(reverbFilter);
-    reverbFilter.connect(feedbackGain);
-    feedbackGain.connect(delayNode);
-    reverbFilter.connect(wetGain);
-    wetGain.connect(audioCtx.destination);
-
-    applyEqToNodes();
-    updateReverb(false);
+    applyEqToNodes(); updateReverb(false);
   }
 
   function applyEqToNodes() {
@@ -1067,7 +1281,6 @@
     grid.innerHTML = '';
     const freqs = fxState.eqMode === 5 ? FREQS_5 : FREQS_10;
     const gains = fxState.eqMode === 5 ? fxState.eqGains5 : fxState.eqGains10;
-
     document.getElementById('eq-5-btn').classList.toggle('active', fxState.eqMode === 5);
     document.getElementById('eq-10-btn').classList.toggle('active', fxState.eqMode === 10);
 
@@ -1084,8 +1297,7 @@
         const v = parseFloat(e.target.value);
         gains[idx] = v;
         document.getElementById(`eq-v-${idx}`).textContent = v > 0 ? '+' + v : v;
-        applyEqToNodes();
-        saveFxState();
+        applyEqToNodes(); saveFxState();
       };
       grid.appendChild(band);
     });
@@ -1110,17 +1322,12 @@
   const linkPitchChk = document.getElementById('link-pitch-chk');
 
   function updateSpeedPitch(shouldSave = true) {
-    const s = parseFloat(speedSlider.value);
-    const p = parseFloat(pitchSlider.value);
+    const s = parseFloat(speedSlider.value), p = parseFloat(pitchSlider.value);
     fxState.speed = s; fxState.pitch = p; fxState.linkPitch = linkPitchChk.checked;
-
     document.getElementById('speed-val').textContent = s.toFixed(2) + 'x';
     document.getElementById('pitch-val').textContent = (p >= 0 ? '+' : '') + p.toFixed(2);
-    if (linkPitchChk.checked) {
-      audio.preservesPitch = false; audio.webkitPreservesPitch = false; audio.playbackRate = s;
-    } else {
-      audio.preservesPitch = true; audio.webkitPreservesPitch = true; audio.playbackRate = Math.max(0.25, Math.min(4.0, s + p));
-    }
+    if (linkPitchChk.checked) { audio.preservesPitch = false; audio.webkitPreservesPitch = false; audio.playbackRate = s; }
+    else { audio.preservesPitch = true; audio.webkitPreservesPitch = true; audio.playbackRate = Math.max(0.25, Math.min(4.0, s + p)); }
     if (shouldSave) saveFxState();
   }
   window.setSpeed = function(v) { speedSlider.value = v; updateSpeedPitch(true); };
@@ -1133,13 +1340,10 @@
   const revDecay = document.getElementById('rev-decay-slider');
 
   function updateReverb(shouldSave = true) {
-    const m = parseFloat(revMix.value);
-    const d = parseFloat(revDelay.value);
-    const c = parseFloat(revDecay.value);
+    const m = parseFloat(revMix.value), d = parseFloat(revDelay.value), c = parseFloat(revDecay.value);
     fxState.revMix = m; fxState.revDelay = d; fxState.revDecay = c;
-
     document.getElementById('rev-mix-val').textContent = Math.round(m * 100) + '%';
-    document.getElementById('rev-delay-val').textContent = d.toFixed(2) + ' с';
+    document.getElementById('rev-delay-val').textContent = d.toFixed(2) + ' ' + tStr('secUnit');
     document.getElementById('rev-decay-val').textContent = Math.round(c * 100) + '%';
     if (audioCtx) {
       wetGain.gain.value = m; dryGain.gain.value = 1 - m * 0.35;
@@ -1152,61 +1356,25 @@
   revDelay.oninput = () => updateReverb(true);
   revDecay.oninput = () => updateReverb(true);
 
-  function parseTrackName(rawName) {
-    const clean = rawName.replace(/\.[^/.]+$/, '');
-    const parts = clean.split(/\s+[-–—]\s+/);
-    if (parts.length >= 2) return { artist: parts[0].trim(), title: parts.slice(1).join(' - ').trim(), full: clean };
-    return { artist: 'Неизвестный исполнитель', title: clean, full: clean };
-  }
-
-  document.getElementById('files-input').onchange = async e => {
-    const files = Array.from(e.target.files).filter(f => f.type.startsWith('audio/') || /\.(mp3|wav|ogg|flac|m4a|aac|opus)$/i.test(f.name));
-    if (!files.length) return;
-
-    for (const file of files) {
-      const parsed = parseTrackName(file.name);
-      const id = 'trk_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
-      const playableUrl = await saveAudioFileNative(id, file);
-      tracks.push({
-        id: id,
-        full: parsed.full,
-        title: parsed.title,
-        artist: parsed.artist,
-        url: playableUrl,
-        cover: ''
-      });
-    }
-
-    persistTrackIndex();
-    renderTrackList();
-    if (currentIndex === -1 && tracks.length > 0) playTrack(0);
-    e.target.value = '';
-  };
-
   function renderTrackList() {
     const list = document.getElementById('track-list');
     const q = document.getElementById('search-input').value.toLowerCase();
     list.innerHTML = '';
-
     if (tracks.length === 0) {
-      list.innerHTML = `<div style="text-align:center; padding:45px 16px; color:var(--text-sec); font-size:13px;">Нажми «+ Добавить файлы», чтобы загрузить музыку</div>`;
+      list.innerHTML = `<div style="text-align:center; padding:45px 16px; color:var(--text-sec); font-size:13px;">${tStr('emptyLibrary')}</div>`;
       return;
     }
-
     let shown = 0;
     tracks.forEach((t, idx) => {
       if (filterMode === 'fav' && !favSet.has(t.id)) return;
       if (q && !t.full.toLowerCase().includes(q)) return;
       shown++;
-
       const item = document.createElement('div');
       item.className = 'track-item' + (idx === currentIndex ? ' playing' : '');
-
       const titleDiv = document.createElement('div');
       titleDiv.className = 'track-title-text';
       titleDiv.textContent = t.full;
       titleDiv.onclick = () => playTrack(idx);
-
       const delBtn = document.createElement('button');
       delBtn.className = 'del-track-btn';
       delBtn.textContent = '✕';
@@ -1217,17 +1385,13 @@
         saveKV('meray_favs_v3', Array.from(favSet));
         tracks.splice(idx, 1);
         persistTrackIndex();
-        if (currentIndex === idx) { audio.pause(); currentIndex = -1; document.getElementById('mini-title').textContent = 'Нет активного трека'; }
+        if (currentIndex === idx) { audio.pause(); currentIndex = -1; document.getElementById('mini-title').textContent = tStr('noTrack'); }
         else if (currentIndex > idx) currentIndex--;
         renderTrackList();
       };
-
-      item.appendChild(titleDiv);
-      item.appendChild(delBtn);
-      list.appendChild(item);
+      item.appendChild(titleDiv); item.appendChild(delBtn); list.appendChild(item);
     });
-
-    if (shown === 0) list.innerHTML = `<div style="text-align:center;padding:30px;color:var(--text-sec);font-size:13px;">Ничего не найдено</div>`;
+    if (shown === 0) list.innerHTML = `<div style="text-align:center;padding:30px;color:var(--text-sec);font-size:13px;">${tStr('nothingFound')}</div>`;
   }
 
   document.getElementById('search-input').oninput = renderTrackList;
@@ -1241,15 +1405,13 @@
   }
 
   function updateFavButton() {
-    const btn = document.getElementById('fp-fav-btn');
-    const svg = btn.querySelector('svg');
+    const btn = document.getElementById('fp-fav-btn'), svg = btn.querySelector('svg');
     if (currentIndex >= 0 && favSet.has(tracks[currentIndex].id)) { btn.classList.add('active'); svg.setAttribute('fill', 'currentColor'); }
     else { btn.classList.remove('active'); svg.setAttribute('fill', 'none'); }
   }
 
   function updateCoverUI() {
-    const img = document.getElementById('fp-art-img');
-    const ph = document.getElementById('fp-art-placeholder');
+    const img = document.getElementById('fp-art-img'), ph = document.getElementById('fp-art-placeholder');
     if (currentIndex >= 0 && tracks[currentIndex].cover) { img.src = tracks[currentIndex].cover; img.style.display = 'block'; ph.style.display = 'none'; }
     else { img.style.display = 'none'; ph.style.display = 'flex'; }
   }
@@ -1258,21 +1420,15 @@
     if (idx < 0 || idx >= tracks.length) return;
     initAudioEngine();
     if (audioCtx.state === 'suspended') audioCtx.resume();
-
     currentIndex = idx;
     const t = tracks[idx];
     audio.src = t.url;
-    updateSpeedPitch(false);
-    updateReverb(false);
+    updateSpeedPitch(false); updateReverb(false);
     audio.play();
-
     document.getElementById('mini-title').textContent = t.full;
     document.getElementById('fp-title').textContent = t.title;
     document.getElementById('fp-artist').textContent = t.artist;
-    updatePlayIcons(true);
-    updateFavButton();
-    updateCoverUI();
-    renderTrackList();
+    updatePlayIcons(true); updateFavButton(); updateCoverUI(); renderTrackList();
     saveKV('meray_last_track_v3', t.id);
   }
 
@@ -1280,20 +1436,11 @@
     if (currentIndex < 0) return;
     initAudioEngine();
     if (audioCtx.state === 'suspended') audioCtx.resume();
-    if (audio.paused) { audio.play(); updatePlayIcons(true); }
-    else { audio.pause(); updatePlayIcons(false); }
+    if (audio.paused) { audio.play(); updatePlayIcons(true); } else { audio.pause(); updatePlayIcons(false); }
   }
 
-  function nextTrack() {
-    if (!tracks.length) return;
-    if (isShuffle) playTrack(Math.floor(Math.random() * tracks.length));
-    else playTrack((currentIndex + 1) % tracks.length);
-  }
-
-  function prevTrack() {
-    if (!tracks.length) return;
-    playTrack((currentIndex - 1 + tracks.length) % tracks.length);
-  }
+  function nextTrack() { if (tracks.length) playTrack(isShuffle ? Math.floor(Math.random() * tracks.length) : (currentIndex + 1) % tracks.length); }
+  function prevTrack() { if (tracks.length) playTrack((currentIndex - 1 + tracks.length) % tracks.length); }
 
   audio.onended = () => { if (isRepeat) { audio.currentTime = 0; audio.play(); } else nextTrack(); };
 
@@ -1310,8 +1457,7 @@
     const id = tracks[currentIndex].id;
     if (favSet.has(id)) favSet.delete(id); else favSet.add(id);
     saveKV('meray_favs_v3', Array.from(favSet));
-    updateFavButton();
-    renderTrackList();
+    updateFavButton(); renderTrackList();
   };
 
   document.getElementById('cover-input').onchange = e => {
@@ -1321,17 +1467,14 @@
     r.onload = ev => {
       const t = tracks[currentIndex];
       t.cover = ev.target.result;
-      persistTrackIndex();
-      updateCoverUI();
-      updateSystemNotification(t, !audio.paused);
+      persistTrackIndex(); updateCoverUI(); updateSystemNotification(t, !audio.paused);
     };
     r.readAsDataURL(f);
   };
 
   function fmt(sec) {
     if (!isFinite(sec)) return '0:00';
-    const m = Math.floor(sec / 60), s = Math.floor(sec % 60);
-    return m + ':' + String(s).padStart(2, '0');
+    return Math.floor(sec / 60) + ':' + String(Math.floor(sec % 60)).padStart(2, '0');
   }
 
   const fpSeek = document.getElementById('fp-seek');
@@ -1355,17 +1498,19 @@
   document.getElementById('close-fx-btn').onclick = () => fxSheet.classList.remove('open');
   fxSheet.onclick = e => { if (e.target === fxSheet) fxSheet.classList.remove('open'); };
 
+  document.getElementById('lang-ru-btn').onclick = () => applyLanguage('ru', true);
+  document.getElementById('lang-en-btn').onclick = () => applyLanguage('en', true);
+
   document.querySelectorAll('.fx-tab').forEach(tab => {
     tab.onclick = () => {
       document.querySelectorAll('.fx-tab').forEach(t => t.classList.remove('active'));
       document.querySelectorAll('.fx-pane').forEach(p => p.classList.remove('active'));
-      tab.classList.add('active');
-      document.getElementById('pane-' + tab.dataset.fx).classList.add('active');
+      tab.classList.add('active'); document.getElementById('pane-' + tab.dataset.fx).classList.add('active');
     };
   });
 
   const THEME_KEY = 'meray_theme_v3';
-  const defaultTheme = { bg: '#0c0d12', panel: '#161822', accent: '#ffffff', text: '#f4f5f8', glow: 18, glowOp: 0.35, blur: 12, dim: 0.60, wallpaper: '' };
+  const defaultTheme = { bg: '#0c0d12', panel: '#161822', accent: '#ffffff', text: '#f4f5f8', glow: 18, glowOp: 0.35, blur: 12, dim: 0.60, wallpaper: '', fontMeta: null };
   let currentTheme = { ...defaultTheme };
 
   function hexRgba(hex, a) {
@@ -1383,22 +1528,16 @@
     document.documentElement.style.setProperty('--blur', th.blur + 'px');
     document.documentElement.style.setProperty('--dim', th.dim);
 
-    document.getElementById('col-bg').value = th.bg;
-    document.getElementById('col-panel').value = th.panel;
-    document.getElementById('col-accent').value = th.accent;
-    document.getElementById('col-text').value = th.text;
-    document.getElementById('glow-slider').value = th.glow;
-    document.getElementById('glow-val').textContent = th.glow + ' px';
-    document.getElementById('glow-op-slider').value = th.glowOp;
-    document.getElementById('glow-op-val').textContent = Math.round(th.glowOp * 100) + '%';
-    document.getElementById('blur-slider').value = th.blur;
-    document.getElementById('blur-val').textContent = th.blur + ' px';
-    document.getElementById('dim-slider').value = th.dim;
-    document.getElementById('dim-val').textContent = Math.round(th.dim * 100) + '%';
+    document.getElementById('col-bg').value = th.bg; document.getElementById('col-panel').value = th.panel;
+    document.getElementById('col-accent').value = th.accent; document.getElementById('col-text').value = th.text;
+    document.getElementById('glow-slider').value = th.glow; document.getElementById('glow-val').textContent = th.glow + ' px';
+    document.getElementById('glow-op-slider').value = th.glowOp; document.getElementById('glow-op-val').textContent = Math.round(th.glowOp * 100) + '%';
+    document.getElementById('blur-slider').value = th.blur; document.getElementById('blur-val').textContent = th.blur + ' px';
+    document.getElementById('dim-slider').value = th.dim; document.getElementById('dim-val').textContent = Math.round(th.dim * 100) + '%';
 
-    const w1 = document.getElementById('wallpaper-layer'), w2 = document.getElementById('fp-bg-clone');
     const urlVal = th.wallpaper ? `url(${th.wallpaper})` : 'none';
-    w1.style.backgroundImage = urlVal; w2.style.backgroundImage = urlVal;
+    document.getElementById('wallpaper-layer').style.backgroundImage = urlVal;
+    document.getElementById('fp-bg-clone').style.backgroundImage = urlVal;
     if (shouldSave) saveKV(THEME_KEY, th);
   }
 
@@ -1418,57 +1557,48 @@
     r.readAsDataURL(f);
   };
   document.getElementById('clear-wall-btn').onclick = () => { currentTheme.wallpaper = ''; applyTheme(currentTheme, true); };
-  document.getElementById('reset-theme-btn').onclick = () => { currentTheme = { ...defaultTheme }; applyTheme(currentTheme, true); };
+  document.getElementById('reset-theme-btn').onclick = () => {
+    const keptFont = currentTheme.fontMeta;
+    currentTheme = { ...defaultTheme, fontMeta: keptFont };
+    applyTheme(currentTheme, true);
+  };
 
-  async function bootstrap() {
-    const savedTheme = await loadKV(THEME_KEY, defaultTheme);
-    currentTheme = { ...defaultTheme, ...savedTheme };
-    applyTheme(currentTheme, false);
-
-    const savedFavs = await loadKV('meray_favs_v3', []);
-    favSet = new Set(savedFavs);
-
-    const savedFx = await loadKV('meray_fx_v3', fxState);
-    fxState = { ...fxState, ...savedFx };
-    speedSlider.value = fxState.speed; pitchSlider.value = fxState.pitch; linkPitchChk.checked = fxState.linkPitch;
-    revMix.value = fxState.revMix; revDelay.value = fxState.revDelay; revDecay.value = fxState.revDecay;
-    renderEqUI(); updateSpeedPitch(false); updateReverb(false);
-
-    const metaList = await loadKV('meray_tracks_meta_v3', []);
-    tracks = [];
-    for (const meta of metaList) {
-      const url = await resolveAudioUrlNative(meta.id);
-      if (url) {
-        tracks.push({
-          id: meta.id,
-          full: meta.full,
-          title: meta.title,
-          artist: meta.artist,
-          url: url,
-          cover: meta.cover || ''
-        });
-      }
-    }
-
-    const lastTrackId = await loadKV('meray_last_track_v3', null);
-    if (lastTrackId) {
-      const foundIdx = tracks.findIndex(t => t.id === lastTrackId);
-      if (foundIdx >= 0) {
-        currentIndex = foundIdx;
-        const t = tracks[foundIdx];
-        audio.src = t.url;
-        document.getElementById('mini-title').textContent = t.full;
-        document.getElementById('fp-title').textContent = t.title;
-        document.getElementById('fp-artist').textContent = t.artist;
-        updateFavButton(); updateCoverUI();
-      }
-    }
-    renderTrackList();
-  }
-
-  bootstrap();
+  async function
+bootstrap() {
+const savedLang = await loadKV('meray_lang_v3', 'ru');
+const savedTheme = await loadKV(THEME_KEY, defaultTheme);
+currentTheme = { ...defaultTheme, ...savedTheme };
+applyTheme(currentTheme, false);
+applyLanguage(savedLang, false);
+if (currentTheme.fontMeta) await applyCustomFont(currentTheme.fontMeta, false);
+const savedFavs = await loadKV('meray_favs_v3', []);
+favSet = new Set(savedFavs);
+const savedFx = await loadKV('meray_fx_v3', fxState);
+fxState = { ...fxState, ...savedFx };
+speedSlider.value = fxState.speed; pitchSlider.value = fxState.pitch; linkPitchChk.checked = fxState.linkPitch;
+revMix.value = fxState.revMix; revDelay.value = fxState.revDelay; revDecay.value = fxState.revDecay;
+renderEqUI(); updateSpeedPitch(false); updateReverb(false);
+const metaList = await loadKV('meray_tracks_meta_v3', []);
+tracks = [];
+for (const meta of metaList) {
+const url = await resolveAudioUrlNative(meta.id);
+if (url) tracks.push({ id: meta.id, full: meta.full, title: meta.title, artist: meta.artist, url, cover: meta.cover || '' });
+}
+const lastTrackId = await loadKV('meray_last_track_v3', null);
+if (lastTrackId) {
+const foundIdx = tracks.findIndex(t => t.id === lastTrackId);
+if (foundIdx >= 0) {
+currentIndex = foundIdx;
+const t = tracks[foundIdx];
+audio.src = t.url;
+document.getElementById('mini-title').textContent = t.full;
+document.getElementById('fp-title').textContent = t.title;
+document.getElementById('fp-artist').textContent = t.artist;
+updateFavButton(); updateCoverUI();
+}
+}
+renderTrackList();
+}
+bootstrap();
 })();
-</script>
-</body>
-</html>
-
+  
