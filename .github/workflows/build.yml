@@ -27,6 +27,7 @@ jobs:
           npm install @capacitor/core @capacitor/cli @capacitor/android
           npx cap init "CustomAudio" "com.monochrome.customaudio" --web-dir www
           npx cap add android
+          npx cap sync android
 
       - name: Build Debug APK
         run: |
