@@ -9,7 +9,7 @@ window.MerayCore = (function() {
       defaultTitle: 'название песни', defaultArtist: 'автор', unknownArtist: 'Неизвестный исполнитель',
       themeTitle: 'Оформление и свечение', language: 'Язык / Language', customFont: 'Свой шрифт',
       fontDefault: 'Системный', uploadFont: 'Загрузить шрифт (.ttf/.otf/.woff)', resetFont: 'Сбросить шрифт',
-      uiOpacity: 'Непрозрачность интерфейса', gradStrength: 'Сила градиента при игре',
+      uiOpacity: 'Непрозрачность интерфейса', gradStrength: 'Сила градиента активного трека',
       gradColor1: 'Градиент 1', gradColor2: 'Градиент 2',
       glowStrength: 'Сила свечения (Glow)', glowOpacity: 'Яркость свечения', colBg: 'Фон',
       colPanel: 'Разделы', colAccent: 'Акцент', colText: 'Текст', blur: 'Размытие обоев',
@@ -29,7 +29,7 @@ window.MerayCore = (function() {
       defaultTitle: 'song title', defaultArtist: 'artist', unknownArtist: 'Unknown artist',
       themeTitle: 'Theme & Glow', language: 'Language / Язык', customFont: 'Custom font',
       fontDefault: 'System', uploadFont: 'Upload font (.ttf/.otf/.woff)', resetFont: 'Reset font',
-      uiOpacity: 'Interface opacity', gradStrength: 'Playing gradient strength',
+      uiOpacity: 'Interface opacity', gradStrength: 'Active track gradient strength',
       gradColor1: 'Gradient 1', gradColor2: 'Gradient 2',
       glowStrength: 'Glow strength', glowOpacity: 'Glow opacity', colBg: 'Background',
       colPanel: 'Panels', colAccent: 'Accent', colText: 'Text', blur: 'Wallpaper blur',
@@ -120,10 +120,31 @@ window.MerayCore = (function() {
     }
     try {
       const base64 = isBase64 ? fileOrBase64 : await fileToBase64(fileOrBase64);
-      const written = await withTimeout(FS.writeFile({ path: fileName, data: base64, directory: 'DATA' }), 6000, null);
+      const written = await withTimeout(FS.writeFile({ path: fileName, data: base64, directory: 'DATA' }), 8000, null);
       if (written && written.uri) return window.Capacitor.convertFileSrc(written.uri);
     } catch (e) {}
     return isBase64 ? '' : URL.createObjectURL(fileOrBase64);
+  }
+
+  async function copyNativeFile(sourceUri, destFileName) {
+    const FS = getCapPlugin('Filesystem');
+    if (!FS || !window.Capacitor || !window.Capacitor.convertFileSrc) return '';
+    // 1. Try direct native copy
+    try {
+      await withTimeout(FS.copy({ from: sourceUri, to: destFileName, toDirectory: 'DATA' }), 3000, null);
+      const res = await withTimeout(FS.getUri({ path: destFileName, directory: 'DATA' }), 800, null);
+      if (res && res.uri) return window.Capacitor.convertFileSrc(res.uri);
+    } catch (e) {}
+    // 2. Fallback: stream via Capacitor WebView bridge (works with all Android content:// URIs)
+    try {
+      const webUrl = window.Capacitor.convertFileSrc(sourceUri);
+      const response = await fetch(webUrl);
+      const blob = await response.blob();
+      const savedUrl = await saveBinaryFileNative(destFileName, blob, false);
+      if (savedUrl) return savedUrl;
+      return webUrl;
+    } catch (e) {}
+    return '';
   }
 
   async function resolveNativeFileUrl(fileName) {
@@ -131,17 +152,6 @@ window.MerayCore = (function() {
     if (!FS || !window.Capacitor || !window.Capacitor.convertFileSrc) return '';
     try {
       const res = await withTimeout(FS.getUri({ path: fileName, directory: 'DATA' }), 800, null);
-      if (res && res.uri) return window.Capacitor.convertFileSrc(res.uri);
-    } catch (e) {}
-    return '';
-  }
-
-  async function copyNativeFile(sourceUri, destFileName) {
-    const FS = getCapPlugin('Filesystem');
-    if (!FS || !window.Capacitor || !window.Capacitor.convertFileSrc) return '';
-    try {
-      await withTimeout(FS.copy({ from: sourceUri, to: destFileName, toDirectory: 'DATA' }), 8000, null);
-      const res = await withTimeout(FS.getUri({ path: destFileName, directory: 'DATA' }), 1000, null);
       if (res && res.uri) return window.Capacitor.convertFileSrc(res.uri);
     } catch (e) {}
     return '';
@@ -183,12 +193,8 @@ window.MerayCore = (function() {
   }
 
   return {
-      return {
     tStr, setLang, getLang, withTimeout, getCapPlugin,
     saveKV, loadKV, fileToBase64, saveBinaryFileNative, copyNativeFile,
     resolveNativeFileUrl, deleteNativeFile, isAudioFile, isVideoFile, parseTrackName
-  };
-})();
-
   };
 })();
