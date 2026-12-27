@@ -15,15 +15,15 @@ jobs:
         with:
           node-version: '20'
 
-      - name: Setup JDK 17
+      - name: Setup JDK 21
         uses: actions/setup-java@v4
         with:
-          java-version: '17'
+          java-version: '21'
           distribution: 'temurin'
 
       - name: Initialize Capacitor Android Project
         run: |
-          npm init -y
+          echo '{"name":"custom-audio","version":"1.0.0"}' > package.json
           npm install @capacitor/core @capacitor/cli @capacitor/android
           npx cap init "CustomAudio" "com.monochrome.customaudio" --web-dir www
           npx cap add android
