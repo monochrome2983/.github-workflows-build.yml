@@ -183,8 +183,12 @@ window.MerayCore = (function() {
   }
 
   return {
+      return {
     tStr, setLang, getLang, withTimeout, getCapPlugin,
-    saveKV, loadKV, fileToBase64, saveBinaryFileNative,
+    saveKV, loadKV, fileToBase64, saveBinaryFileNative, copyNativeFile,
     resolveNativeFileUrl, deleteNativeFile, isAudioFile, isVideoFile, parseTrackName
+  };
+})();
+
   };
 })();
