@@ -136,6 +136,17 @@ window.MerayCore = (function() {
     return '';
   }
 
+  async function copyNativeFile(sourceUri, destFileName) {
+    const FS = getCapPlugin('Filesystem');
+    if (!FS || !window.Capacitor || !window.Capacitor.convertFileSrc) return '';
+    try {
+      await withTimeout(FS.copy({ from: sourceUri, to: destFileName, toDirectory: 'DATA' }), 8000, null);
+      const res = await withTimeout(FS.getUri({ path: destFileName, directory: 'DATA' }), 1000, null);
+      if (res && res.uri) return window.Capacitor.convertFileSrc(res.uri);
+    } catch (e) {}
+    return '';
+  }
+
   async function deleteNativeFile(fileName) {
     const FS = getCapPlugin('Filesystem');
     if (!FS) return;
