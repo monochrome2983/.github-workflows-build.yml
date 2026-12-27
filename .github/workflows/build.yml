@@ -10,6 +10,14 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Prepare www directory
+        run: |
+          mkdir -p www
+          if [ ! -f www/index.html ]; then
+            HTML_FILE=$(find . -maxdepth 2 -name "*.html" | head -n 1)
+            cp "$HTML_FILE" www/index.html
+          fi
+
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
