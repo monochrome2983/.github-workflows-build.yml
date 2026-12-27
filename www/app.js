@@ -11,13 +11,13 @@
     ru: {
       allTracks: 'Все треки', favorites: 'Избранное', addFiles: '+ Добавить файлы',
       searchPlaceholder: 'Поиск по названию трека...', emptyLibrary: 'Нажми «+ Добавить файлы», чтобы загрузить музыку',
-      nothingFound: 'Ничего не найдено', noTrack: 'Нет активного трека', cover: 'Обложка',
+      nothingFound: 'Ничего не найдено', noTrack: 'Нет активного трека', cover: 'Обложка (фото / видео)',
       defaultTitle: 'название песни', defaultArtist: 'автор', unknownArtist: 'Неизвестный исполнитель',
       themeTitle: 'Оформление и свечение', language: 'Язык / Language', customFont: 'Свой шрифт',
       fontDefault: 'Системный', uploadFont: 'Загрузить шрифт (.ttf/.otf/.woff)', resetFont: 'Сбросить шрифт',
       glowStrength: 'Сила свечения (Glow)', glowOpacity: 'Яркость свечения', colBg: 'Фон',
       colPanel: 'Разделы', colAccent: 'Акцент', colText: 'Текст', blur: 'Размытие обоев',
-      dim: 'Затемнение обоев', chooseWall: 'Выбрать обои на фон', clearWall: 'Убрать обои',
+      dim: 'Затемнение обоев', chooseWall: 'Выбрать обои (фото / видео)', clearWall: 'Убрать обои',
       resetAll: 'Сбросить всё', fxTitle: 'Настройки звука', eqTab: 'Эквалайзер',
       speedTab: 'Speed / Pitch', reverbTab: 'Reverb / Эхо', bands5: '5 полос', bands10: '10 полос',
       reset: 'Сброс', speedLbl: 'Скорость (Speed)', linkPitch: 'Связать Pitch со скоростью',
@@ -27,13 +27,13 @@
     en: {
       allTracks: 'All tracks', favorites: 'Favorites', addFiles: '+ Add files',
       searchPlaceholder: 'Search by track name...', emptyLibrary: 'Tap "+ Add files" to import music',
-      nothingFound: 'Nothing found', noTrack: 'No active track', cover: 'Cover',
+      nothingFound: 'Nothing found', noTrack: 'No active track', cover: 'Cover (photo / video)',
       defaultTitle: 'song title', defaultArtist: 'artist', unknownArtist: 'Unknown artist',
       themeTitle: 'Theme & Glow', language: 'Language / Язык', customFont: 'Custom font',
       fontDefault: 'System', uploadFont: 'Upload font (.ttf/.otf/.woff)', resetFont: 'Reset font',
       glowStrength: 'Glow strength', glowOpacity: 'Glow opacity', colBg: 'Background',
       colPanel: 'Panels', colAccent: 'Accent', colText: 'Text', blur: 'Wallpaper blur',
-      dim: 'Wallpaper dim', chooseWall: 'Choose wallpaper', clearWall: 'Remove wallpaper',
+      dim: 'Wallpaper dim', chooseWall: 'Choose wallpaper (photo / video)', clearWall: 'Remove wallpaper',
       resetAll: 'Reset all', fxTitle: 'Audio FX', eqTab: 'Equalizer',
       speedTab: 'Speed / Pitch', reverbTab: 'Reverb / Echo', bands5: '5 bands', bands10: '10 bands',
       reset: 'Reset', speedLbl: 'Speed', linkPitch: 'Link Pitch to Speed',
@@ -43,11 +43,7 @@
   };
 
   function tStr(key) { return (I18N[currentLang] && I18N[currentLang][key]) || I18N.ru[key] || key; }
-
-  function withTimeout(promise, ms, fallbackVal) {
-    return Promise.race([promise, new Promise(resolve => setTimeout(() => resolve(fallbackVal), ms))]);
-  }
-
+  function withTimeout(promise, ms, fallbackVal) { return Promise.race([promise, new Promise(resolve => setTimeout(() => resolve(fallbackVal), ms))]); }
   function getCapPlugin(name) { return (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins[name]) || null; }
 
   async function saveKV(key, val) {
@@ -87,40 +83,51 @@
     });
   }
 
-  async function saveAudioFileNative(id, file) {
+  async function saveBinaryFileNative(fileName, fileOrBase64, isBase64 = false) {
     const FS = getCapPlugin('Filesystem');
-    if (!FS || !window.Capacitor || !window.Capacitor.convertFileSrc) return URL.createObjectURL(file);
+    if (!FS || !window.Capacitor || !window.Capacitor.convertFileSrc) {
+      return isBase64 ? ('data:application/octet-stream;base64,' + fileOrBase64) : URL.createObjectURL(fileOrBase64);
+    }
     try {
-      const base64 = await fileToBase64(file);
-      const written = await withTimeout(FS.writeFile({ path: 'audio_' + id + '.bin', data: base64, directory: 'DATA' }), 4000, null);
+      const base64 = isBase64 ? fileOrBase64 : await fileToBase64(fileOrBase64);
+      const written = await withTimeout(FS.writeFile({ path: fileName, data: base64, directory: 'DATA' }), 6000, null);
       if (written && written.uri) return window.Capacitor.convertFileSrc(written.uri);
     } catch (e) {}
-    return URL.createObjectURL(file);
+    return isBase64 ? '' : URL.createObjectURL(fileOrBase64);
   }
 
-  async function resolveAudioUrlNative(id) {
+  async function resolveNativeFileUrl(fileName) {
     const FS = getCapPlugin('Filesystem');
     if (!FS || !window.Capacitor || !window.Capacitor.convertFileSrc) return '';
     try {
-      const res = await withTimeout(FS.getUri({ path: 'audio_' + id + '.bin', directory: 'DATA' }), 800, null);
+      const res = await withTimeout(FS.getUri({ path: fileName, directory: 'DATA' }), 800, null);
       if (res && res.uri) return window.Capacitor.convertFileSrc(res.uri);
     } catch (e) {}
     return '';
   }
 
-  async function deleteAudioFileNative(id) {
+  async function deleteNativeFile(fileName) {
     const FS = getCapPlugin('Filesystem');
     if (!FS) return;
-    try { await withTimeout(FS.deleteFile({ path: 'audio_' + id + '.bin', directory: 'DATA' }), 800, null); } catch (e) {}
+    try { await withTimeout(FS.deleteFile({ path: fileName, directory: 'DATA' }), 800, null); } catch (e) {}
   }
+
+  function isVideoFileName(name) { return /\.(mp4|webm|mov|mkv|avi|m4v|3gp)\$/i.test(name || ''); }
 
   function persistTrackIndex() {
-    const metaList = tracks.map(t => ({ id: t.id, full: t.full, title: t.title, artist: t.artist, cover: t.cover || '' }));
-    saveKV('meray_tracks_meta_v3', metaList);
+    const metaList = tracks.map(t => ({
+      id: t.id, full: t.full, title: t.title, artist: t.artist,
+      cover: t.cover || '', coverType: t.coverType || 'image', coverFile: t.coverFile || ''
+    }));
+    saveKV('meray_tracks_meta_v4', metaList);
   }
 
-  const THEME_KEY = 'meray_theme_v3';
-  const defaultTheme = { bg: '#0c0d12', panel: '#161822', accent: '#ffffff', text: '#f4f5f8', glow: 18, glowOp: 0.35, blur: 12, dim: 0.60, wallpaper: '', fontMeta: null };
+  const THEME_KEY = 'meray_theme_v4';
+  const defaultTheme = {
+    bg: '#0c0d12', panel: '#161822', accent: '#ffffff', text: '#f4f5f8',
+    glow: 18, glowOp: 0.35, blur: 12, dim: 0.60,
+    wallpaper: '', wallpaperType: 'image', wallpaperFile: '', fontMeta: null
+  };
   let currentTheme = { ...defaultTheme };
 
   function applyLanguage(lang, shouldSave = true) {
@@ -153,14 +160,7 @@
       if (shouldSave) saveKV(THEME_KEY, currentTheme);
       return;
     }
-    let fontUrl = fontMeta.dataUrl || '';
-    const FS = getCapPlugin('Filesystem');
-    if (FS && window.Capacitor && window.Capacitor.convertFileSrc) {
-      try {
-        const uriRes = await withTimeout(FS.getUri({ path: fontMeta.path, directory: 'DATA' }), 800, null);
-        if (uriRes && uriRes.uri) fontUrl = window.Capacitor.convertFileSrc(uriRes.uri);
-      } catch (e) {}
-    }
+    let fontUrl = fontMeta.dataUrl || await resolveNativeFileUrl(fontMeta.path);
     if (fontUrl) {
       const familyName = 'MerayCustomFont_' + (fontMeta.id || 'user');
       styleEl.textContent = `@font-face { font-family: '${familyName}'; src: url('${fontUrl}'); font-display: swap; }`;
@@ -169,19 +169,6 @@
       currentTheme.fontMeta = { id: fontMeta.id, name: fontMeta.name, path: fontMeta.path };
       if (shouldSave) saveKV(THEME_KEY, currentTheme);
     }
-  }
-
-  async function handleFontFile(file) {
-    if (!file) return;
-    const id = 'font_' + Date.now();
-    const ext = (file.name.split('.').pop() || 'ttf').toLowerCase();
-    const path = id + '.' + ext;
-    const base64 = await fileToBase64(file);
-    const FS = getCapPlugin('Filesystem');
-    let dataUrl = '';
-    if (FS) { try { await withTimeout(FS.writeFile({ path: path, data: base64, directory: 'DATA' }), 2000, null); } catch (e) {} }
-    if (!FS || !window.Capacitor || !window.Capacitor.convertFileSrc) dataUrl = 'data:font/' + ext + ';base64,' + base64;
-    await applyCustomFont({ id, name: file.name, path, dataUrl }, true);
   }
 
   document.getElementById('font-pick-btn').onclick = async () => {
@@ -195,8 +182,7 @@
           const name = f.name || 'custom.ttf';
           const ext = (name.split('.').pop() || 'ttf').toLowerCase();
           const path = id + '.' + ext;
-          const FS = getCapPlugin('Filesystem');
-          if (FS) { try { await withTimeout(FS.writeFile({ path, data: f.data, directory: 'DATA' }), 2000, null); } catch (e) {} }
+          await saveBinaryFileNative(path, f.data, true);
           await applyCustomFont({ id, name, path, dataUrl: 'data:font/' + ext + ';base64,' + f.data }, true);
           return;
         }
@@ -205,7 +191,18 @@
     document.getElementById('font-input').click();
   };
 
-  document.getElementById('font-input').onchange = async e => { const f = e.target.files[0]; if (f) await handleFontFile(f); e.target.value = ''; };
+  document.getElementById('font-input').onchange = async e => {
+    const f = e.target.files[0];
+    if (f) {
+      const id = 'font_' + Date.now();
+      const ext = (f.name.split('.').pop() || 'ttf').toLowerCase();
+      const path = id + '.' + ext;
+      const base64 = await fileToBase64(f);
+      await saveBinaryFileNative(path, base64, true);
+      await applyCustomFont({ id, name: f.name, path, dataUrl: 'data:font/' + ext + ';base64,' + base64 }, true);
+    }
+    e.target.value = '';
+  };
   document.getElementById('font-reset-btn').onclick = () => applyCustomFont(null, true);
 
   function parseTrackName(rawName) {
@@ -215,20 +212,6 @@
     return { artist: tStr('unknownArtist'), title: clean, full: clean };
   }
 
-  async function importAudioFiles(fileList) {
-    const files = Array.from(fileList).filter(f => (f.type && f.type.startsWith('audio/')) || /\.(mp3|wav|ogg|flac|m4a|aac|opus)\$/i.test(f.name));
-    if (!files.length) return;
-    for (const file of files) {
-      const parsed = parseTrackName(file.name);
-      const id = 'trk_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
-      const playableUrl = await saveAudioFileNative(id, file);
-      tracks.push({ id, full: parsed.full, title: parsed.title, artist: parsed.artist, url: playableUrl, cover: '' });
-    }
-    persistTrackIndex();
-    renderTrackList();
-    if (currentIndex === -1 && tracks.length > 0) playTrack(0);
-  }
-
   document.getElementById('add-files-btn').onclick = async () => {
     const FilePicker = getCapPlugin('FilePicker');
     if (FilePicker && FilePicker.pickFiles) {
@@ -236,22 +219,17 @@
         const res = await FilePicker.pickFiles({ types: ['audio/*'], multiple: true, readData: true });
         const picked = (res && res.files) || [];
         if (picked.length > 0) {
-          const FS = getCapPlugin('Filesystem');
           for (const f of picked) {
             const name = f.name || 'track.mp3';
             if (!/\.(mp3|wav|ogg|flac|m4a|aac|opus)\$/i.test(name) && !(f.mimeType && f.mimeType.startsWith('audio/'))) continue;
             const parsed = parseTrackName(name);
             const id = 'trk_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
             let playableUrl = '';
-            if (f.data && FS && window.Capacitor && window.Capacitor.convertFileSrc) {
-              const written = await withTimeout(FS.writeFile({ path: 'audio_' + id + '.bin', data: f.data, directory: 'DATA' }), 4000, null);
-              if (written && written.uri) playableUrl = window.Capacitor.convertFileSrc(written.uri);
-            } else if (f.data) playableUrl = 'data:audio/mpeg;base64,' + f.data;
+            if (f.data) playableUrl = await saveBinaryFileNative('audio_' + id + '.bin', f.data, true);
             else if (f.path && window.Capacitor && window.Capacitor.convertFileSrc) playableUrl = window.Capacitor.convertFileSrc(f.path);
-            if (playableUrl) tracks.push({ id, full: parsed.full, title: parsed.title, artist: parsed.artist, url: playableUrl, cover: '' });
+            if (playableUrl) tracks.push({ id, full: parsed.full, title: parsed.title, artist: parsed.artist, url: playableUrl, cover: '', coverType: 'image', coverFile: '' });
           }
-          persistTrackIndex();
-          renderTrackList();
+          persistTrackIndex(); renderTrackList();
           if (currentIndex === -1 && tracks.length > 0) playTrack(0);
           return;
         }
@@ -260,7 +238,20 @@
     document.getElementById('files-input').click();
   };
 
-  document.getElementById('files-input').onchange = async e => { await importAudioFiles(e.target.files); e.target.value = ''; };
+  document.getElementById('files-input').onchange = async e => {
+    const files = Array.from(e.target.files).filter(f => (f.type && f.type.startsWith('audio/')) || /\.(mp3|wav|ogg|flac|m4a|aac|opus)\$/i.test(f.name));
+    for (const file of files) {
+      const parsed = parseTrackName(file.name);
+      const id = 'trk_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+      const playableUrl = await saveBinaryFileNative('audio_' + id + '.bin', file, false);
+      tracks.push({ id, full: parsed.full, title: parsed.title, artist: parsed.artist, url: playableUrl, cover: '', coverType: 'image', coverFile: '' });
+    }
+    if (files.length) {
+      persistTrackIndex(); renderTrackList();
+      if (currentIndex === -1 && tracks.length > 0) playTrack(0);
+    }
+    e.target.value = '';
+  };
 
   let musicControlsReady = false;
   function initNativeMusicControls() {
@@ -282,12 +273,13 @@
 
   function updateSystemNotification(track, isPlaying) {
     if (!track) return;
+    const imgCover = (track.coverType === 'image' && track.cover) ? track.cover : '';
     const MC = window.MusicControls || (window.cordova && window.cordova.plugins && window.cordova.plugins.MusicControls);
     if (MC) {
       initNativeMusicControls();
       try {
         MC.create({
-          track: track.title, artist: track.artist, album: 'Meray', cover: track.cover || '',
+          track: track.title, artist: track.artist, album: 'Meray', cover: imgCover,
           isPlaying, dismissable: false, hasPrev: true, hasNext: true, hasClose: true,
           ticker: 'Meray: ' + track.full, playIcon: 'media_play', pauseIcon: 'media_pause',
           prevIcon: 'media_prev', nextIcon: 'media_next', closeIcon: 'media_close', notificationIcon: 'notification'
@@ -299,7 +291,7 @@
       try {
         navigator.mediaSession.metadata = new MediaMetadata({
           title: track.title, artist: track.artist, album: 'Meray',
-          artwork: track.cover ? [{ src: track.cover, sizes: '512x512', type: 'image/png' }] : []
+          artwork: imgCover ? [{ src: imgCover, sizes: '512x512', type: 'image/png' }] : []
         });
         navigator.mediaSession.playbackState = isPlaying ? 'playing' : 'paused';
         navigator.mediaSession.setActionHandler('play', () => { audio.play(); updatePlayIcons(true); });
@@ -417,9 +409,8 @@
     fxState.revMix = m; fxState.revDelay = d; fxState.revDecay = c;
     document.getElementById('rev-mix-val').textContent = Math.round(m * 100) + '%';
     document.getElementById('rev-delay-val').textContent = d.toFixed(2) + ' ' + tStr('secUnit');
-              document.getElementById('rev-delay-val').textContent = d.toFixed(2) + ' ' + tStr('secUnit');
     document.getElementById('rev-decay-val').textContent = Math.round(c * 100) + '%';
-    if (audioCtx) {
+        if (audioCtx) {
       wetGain.gain.value = m;
       dryGain.gain.value = 1 - m * 0.35;
       delayNode.delayTime.value = d;
@@ -427,13 +418,7 @@
     }
     if (shouldSave) saveFxState();
   }
-
-  window.applyReverbPreset = function(m, d, c) {
-    revMix.value = m;
-    revDelay.value = d;
-    revDecay.value = c;
-    updateReverb(true);
-  };
+  window.applyReverbPreset = function(m, d, c) { revMix.value = m; revDelay.value = d; revDecay.value = c; updateReverb(true); };
   revMix.oninput = () => updateReverb(true);
   revDelay.oninput = () => updateReverb(true);
   revDecay.oninput = () => updateReverb(true);
@@ -462,42 +447,24 @@
       delBtn.textContent = '✕';
       delBtn.onclick = ev => {
         ev.stopPropagation();
-        deleteAudioFileNative(t.id);
+        deleteNativeFile('audio_' + t.id + '.bin');
+        if (t.coverFile) deleteNativeFile(t.coverFile);
         favSet.delete(t.id);
         saveKV('meray_favs_v3', Array.from(favSet));
         tracks.splice(idx, 1);
         persistTrackIndex();
-        if (currentIndex === idx) {
-          audio.pause();
-          currentIndex = -1;
-          document.getElementById('mini-title').textContent = tStr('noTrack');
-        } else if (currentIndex > idx) {
-          currentIndex--;
-        }
+        if (currentIndex === idx) { audio.pause(); currentIndex = -1; document.getElementById('mini-title').textContent = tStr('noTrack'); }
+        else if (currentIndex > idx) currentIndex--;
         renderTrackList();
       };
-      item.appendChild(titleDiv);
-      item.appendChild(delBtn);
-      list.appendChild(item);
+      item.appendChild(titleDiv); item.appendChild(delBtn); list.appendChild(item);
     });
-    if (shown === 0) {
-      list.innerHTML = '<div style="text-align:center;padding:30px;color:var(--text-sec);font-size:13px;">' + tStr('nothingFound') + '</div>';
-    }
+    if (shown === 0) list.innerHTML = '<div style="text-align:center;padding:30px;color:var(--text-sec);font-size:13px;">' + tStr('nothingFound') + '</div>';
   }
 
   document.getElementById('search-input').oninput = renderTrackList;
-  document.getElementById('filter-all-btn').onclick = () => {
-    filterMode = 'all';
-    document.getElementById('filter-all-btn').classList.add('active');
-    document.getElementById('filter-fav-btn').classList.remove('active');
-    renderTrackList();
-  };
-  document.getElementById('filter-fav-btn').onclick = () => {
-    filterMode = 'fav';
-    document.getElementById('filter-fav-btn').classList.add('active');
-    document.getElementById('filter-all-btn').classList.remove('active');
-    renderTrackList();
-  };
+  document.getElementById('filter-all-btn').onclick = () => { filterMode = 'all'; document.getElementById('filter-all-btn').classList.add('active'); document.getElementById('filter-fav-btn').classList.remove('active'); renderTrackList(); };
+  document.getElementById('filter-fav-btn').onclick = () => { filterMode = 'fav'; document.getElementById('filter-fav-btn').classList.add('active'); document.getElementById('filter-all-btn').classList.remove('active'); renderTrackList(); };
 
   function updatePlayIcons(isPlaying) {
     const icon = document.getElementById('fp-play-icon');
@@ -506,25 +473,33 @@
   }
 
   function updateFavButton() {
-    const btn = document.getElementById('fp-fav-btn');
-    const svg = btn.querySelector('svg');
-    if (currentIndex >= 0 && favSet.has(tracks[currentIndex].id)) {
-      btn.classList.add('active');
-      svg.setAttribute('fill', 'currentColor');
-    } else {
-      btn.classList.remove('active');
-      svg.setAttribute('fill', 'none');
-    }
+    const btn = document.getElementById('fp-fav-btn'), svg = btn.querySelector('svg');
+    if (currentIndex >= 0 && favSet.has(tracks[currentIndex].id)) { btn.classList.add('active'); svg.setAttribute('fill', 'currentColor'); }
+    else { btn.classList.remove('active'); svg.setAttribute('fill', 'none'); }
   }
 
   function updateCoverUI() {
     const img = document.getElementById('fp-art-img');
+    const vid = document.getElementById('fp-art-video');
     const ph = document.getElementById('fp-art-placeholder');
-    if (currentIndex >= 0 && tracks[currentIndex].cover) {
-      img.src = tracks[currentIndex].cover;
-      img.style.display = 'block';
+    const t = currentIndex >= 0 ? tracks[currentIndex] : null;
+
+    if (t && t.cover) {
       ph.style.display = 'none';
+      if (t.coverType === 'video') {
+        img.style.display = 'none';
+        vid.src = t.cover;
+        vid.style.display = 'block';
+        vid.play().catch(() => {});
+      } else {
+        vid.pause();
+        vid.style.display = 'none';
+        img.src = t.cover;
+        img.style.display = 'block';
+      }
     } else {
+      vid.pause();
+      vid.style.display = 'none';
       img.style.display = 'none';
       ph.style.display = 'flex';
     }
@@ -537,16 +512,12 @@
     currentIndex = idx;
     const t = tracks[idx];
     audio.src = t.url;
-    updateSpeedPitch(false);
-    updateReverb(false);
+    updateSpeedPitch(false); updateReverb(false);
     audio.play();
     document.getElementById('mini-title').textContent = t.full;
     document.getElementById('fp-title').textContent = t.title;
     document.getElementById('fp-artist').textContent = t.artist;
-    updatePlayIcons(true);
-    updateFavButton();
-    updateCoverUI();
-    renderTrackList();
+    updatePlayIcons(true); updateFavButton(); updateCoverUI(); renderTrackList();
     saveKV('meray_last_track_v3', t.id);
   }
 
@@ -554,74 +525,97 @@
     if (currentIndex < 0) return;
     initAudioEngine();
     if (audioCtx.state === 'suspended') audioCtx.resume();
-    if (audio.paused) {
-      audio.play();
-      updatePlayIcons(true);
-    } else {
-      audio.pause();
-      updatePlayIcons(false);
-    }
+    if (audio.paused) { audio.play(); updatePlayIcons(true); } else { audio.pause(); updatePlayIcons(false); }
   }
 
-  function nextTrack() {
-    if (tracks.length) playTrack(isShuffle ? Math.floor(Math.random() * tracks.length) : (currentIndex + 1) % tracks.length);
-  }
+  function nextTrack() { if (tracks.length) playTrack(isShuffle ? Math.floor(Math.random() * tracks.length) : (currentIndex + 1) % tracks.length); }
+  function prevTrack() { if (tracks.length) playTrack((currentIndex - 1 + tracks.length) % tracks.length); }
 
-  function prevTrack() {
-    if (tracks.length) playTrack((currentIndex - 1 + tracks.length) % tracks.length);
-  }
-
-  audio.onended = () => {
-    if (isRepeat) {
-      audio.currentTime = 0;
-      audio.play();
-    } else {
-      nextTrack();
-    }
-  };
+  audio.onended = () => { if (isRepeat) { audio.currentTime = 0; audio.play(); } else nextTrack(); };
 
   document.getElementById('mini-player').onclick = () => document.getElementById('full-player').classList.add('open');
   document.getElementById('close-fp-btn').onclick = () => document.getElementById('full-player').classList.remove('open');
   document.getElementById('fp-play-btn').onclick = togglePlay;
   document.getElementById('fp-next-btn').onclick = nextTrack;
   document.getElementById('fp-prev-btn').onclick = prevTrack;
-  document.getElementById('fp-repeat-btn').onclick = e => {
-    isRepeat = !isRepeat;
-    e.currentTarget.classList.toggle('active', isRepeat);
-  };
-  document.getElementById('fp-shuffle-btn').onclick = e => {
-    isShuffle = !isShuffle;
-    e.currentTarget.classList.toggle('active', isShuffle);
-  };
+  document.getElementById('fp-repeat-btn').onclick = e => { isRepeat = !isRepeat; e.currentTarget.classList.toggle('active', isRepeat); };
+  document.getElementById('fp-shuffle-btn').onclick = e => { isShuffle = !isShuffle; e.currentTarget.classList.toggle('active', isShuffle); };
 
   document.getElementById('fp-fav-btn').onclick = () => {
     if (currentIndex < 0) return;
     const id = tracks[currentIndex].id;
-    if (favSet.has(id)) favSet.delete(id);
-    else favSet.add(id);
+    if (favSet.has(id)) favSet.delete(id); else favSet.add(id);
     saveKV('meray_favs_v3', Array.from(favSet));
-    updateFavButton();
-    renderTrackList();
+    updateFavButton(); renderTrackList();
   };
 
-  document.getElementById('cover-input').onchange = e => {
-    const f = e.target.files[0];
-    if (!f || currentIndex < 0) return;
-    const r = new FileReader();
-    r.onload = ev => {
-      const t = tracks[currentIndex];
-      t.cover = ev.target.result;
+  async function setTrackCoverMedia(fileOrObj, isFromPicker = false) {
+    if (currentIndex < 0) return;
+    const t = tracks[currentIndex];
+    if (t.coverFile) await deleteNativeFile(t.coverFile);
+
+    const name = fileOrObj.name || 'cover';
+    const isVid = isVideoFileName(name) || (fileOrObj.type && fileOrObj.type.startsWith('video/')) || (fileOrObj.mimeType && fileOrObj.mimeType.startsWith('video/'));
+
+    if (isVid) {
+      const ext = (name.split('.').pop() || 'mp4').toLowerCase();
+      const fileName = 'cover_' + t.id + '_' + Date.now() + '.' + ext;
+      let url = '';
+      if (isFromPicker && fileOrObj.data) {
+        url = await saveBinaryFileNative(fileName, fileOrObj.data, true);
+      } else if (!isFromPicker) {
+        url = await saveBinaryFileNative(fileName, fileOrObj, false);
+      }
+      t.cover = url;
+      t.coverType = 'video';
+      t.coverFile = fileName;
       persistTrackIndex();
       updateCoverUI();
       updateSystemNotification(t, !audio.paused);
-    };
-    r.readAsDataURL(f);
+    } else {
+      let dataUrl = '';
+      if (isFromPicker && fileOrObj.data) {
+        const mime = fileOrObj.mimeType || 'image/jpeg';
+        dataUrl = 'data:' + mime + ';base64,' + fileOrObj.data;
+      } else {
+        dataUrl = await new Promise(res => {
+          const r = new FileReader();
+          r.onload = ev => res(ev.target.result);
+          r.readAsDataURL(fileOrObj);
+        });
+      }
+      t.cover = dataUrl;
+      t.coverType = 'image';
+      t.coverFile = '';
+      persistTrackIndex();
+      updateCoverUI();
+      updateSystemNotification(t, !audio.paused);
+    }
+  }
+
+  document.getElementById('fp-art-box').onclick = async () => {
+    if (currentIndex < 0) return;
+    const FilePicker = getCapPlugin('FilePicker');
+    if (FilePicker && FilePicker.pickFiles) {
+      try {
+        const res = await FilePicker.pickFiles({ types: ['image/*', 'video/*'], limit: 1, readData: true });
+        const f = res && res.files && res.files[0];
+        if (f && f.data) {
+          await setTrackCoverMedia(f, true);
+          return;
+        }
+      } catch (e) {}
+    }
+    document.getElementById('cover-input').click();
   };
 
-  function fmt(sec) {
-    if (!isFinite(sec)) return '0:00';
-    return Math.floor(sec / 60) + ':' + String(Math.floor(sec % 60)).padStart(2, '0');
-  }
+  document.getElementById('cover-input').onchange = async e => {
+    const f = e.target.files[0];
+    if (f) await setTrackCoverMedia(f, false);
+    e.target.value = '';
+  };
+
+  function fmt(sec) { if (!isFinite(sec)) return '0:00'; return Math.floor(sec / 60) + ':' + String(Math.floor(sec % 60)).padStart(2, '0'); }
 
   const fpSeek = document.getElementById('fp-seek');
   audio.ontimeupdate = () => {
@@ -634,12 +628,9 @@
     document.getElementById('fp-cur').textContent = fmt(audio.currentTime);
     document.getElementById('fp-dur').textContent = fmt(audio.duration);
   };
-  fpSeek.oninput = () => {
-    if (audio.duration) audio.currentTime = (fpSeek.value / 100) * audio.duration;
-  };
+  fpSeek.oninput = () => { if (audio.duration) audio.currentTime = (fpSeek.value / 100) * audio.duration; };
 
-  const themeSheet = document.getElementById('theme-sheet');
-  const fxSheet = document.getElementById('fx-sheet');
+  const themeSheet = document.getElementById('theme-sheet'), fxSheet = document.getElementById('fx-sheet');
   document.getElementById('open-theme-btn').onclick = () => themeSheet.classList.add('open');
   document.getElementById('close-theme-btn').onclick = () => themeSheet.classList.remove('open');
   themeSheet.onclick = e => { if (e.target === themeSheet) themeSheet.classList.remove('open'); };
@@ -654,15 +645,12 @@
     tab.onclick = () => {
       document.querySelectorAll('.fx-tab').forEach(t => t.classList.remove('active'));
       document.querySelectorAll('.fx-pane').forEach(p => p.classList.remove('active'));
-      tab.classList.add('active');
-      document.getElementById('pane-' + tab.dataset.fx).classList.add('active');
+      tab.classList.add('active'); document.getElementById('pane-' + tab.dataset.fx).classList.add('active');
     };
   });
 
   function hexRgba(hex, a) {
-    const r = parseInt(hex.slice(1, 3), 16);
-    const g = parseInt(hex.slice(3, 5), 16);
-    const b = parseInt(hex.slice(5, 7), 16);
+    const r = parseInt(hex.slice(1,3),16), g = parseInt(hex.slice(3,5),16), b = parseInt(hex.slice(5,7),16);
     return 'rgba(' + r + ',' + g + ',' + b + ',' + a + ')';
   }
 
@@ -676,45 +664,119 @@
     document.documentElement.style.setProperty('--blur', th.blur + 'px');
     document.documentElement.style.setProperty('--dim', th.dim);
 
-    document.getElementById('col-bg').value = th.bg;
-    document.getElementById('col-panel').value = th.panel;
-    document.getElementById('col-accent').value = th.accent;
-    document.getElementById('col-text').value = th.text;
-    document.getElementById('glow-slider').value = th.glow;
-    document.getElementById('glow-val').textContent = th.glow + ' px';
-    document.getElementById('glow-op-slider').value = th.glowOp;
-    document.getElementById('glow-op-val').textContent = Math.round(th.glowOp * 100) + '%';
-    document.getElementById('blur-slider').value = th.blur;
-    document.getElementById('blur-val').textContent = th.blur + ' px';
-    document.getElementById('dim-slider').value = th.dim;
-    document.getElementById('dim-val').textContent = Math.round(th.dim * 100) + '%';
+    document.getElementById('col-bg').value = th.bg; document.getElementById('col-panel').value = th.panel;
+    document.getElementById('col-accent').value = th.accent; document.getElementById('col-text').value = th.text;
+    document.getElementById('glow-slider').value = th.glow; document.getElementById('glow-val').textContent = th.glow + ' px';
+    document.getElementById('glow-op-slider').value = th.glowOp; document.getElementById('glow-op-val').textContent = Math.round(th.glowOp * 100) + '%';
+    document.getElementById('blur-slider').value = th.blur; document.getElementById('blur-val').textContent = th.blur + ' px';
+    document.getElementById('dim-slider').value = th.dim; document.getElementById('dim-val').textContent = Math.round(th.dim * 100) + '%';
 
-    const urlVal = th.wallpaper ? 'url(' + th.wallpaper + ')' : 'none';
-    document.getElementById('wallpaper-layer').style.backgroundImage = urlVal;
-    document.getElementById('fp-bg-clone').style.backgroundImage = urlVal;
-    if (shouldSave) saveKV(THEME_KEY, th);
+    const wLayer = document.getElementById('wallpaper-layer');
+    const fpLayer = document.getElementById('fp-bg-clone');
+    const wVid = document.getElementById('wallpaper-video');
+    const fpVid = document.getElementById('fp-bg-video');
+
+    if (th.wallpaper && th.wallpaperType === 'video') {
+      wLayer.style.backgroundImage = 'none';
+      fpLayer.style.backgroundImage = 'none';
+      wVid.src = th.wallpaper;
+      fpVid.src = th.wallpaper;
+      wVid.style.display = 'block';
+      fpVid.style.display = 'block';
+      wVid.play().catch(() => {});
+      fpVid.play().catch(() => {});
+    } else {
+      wVid.pause(); fpVid.pause();
+      wVid.style.display = 'none'; fpVid.style.display = 'none';
+      const urlVal = th.wallpaper ? 'url(' + th.wallpaper + ')' : 'none';
+      wLayer.style.backgroundImage = urlVal;
+      fpLayer.style.backgroundImage = urlVal;
+    }
+
+    if (shouldSave) {
+      const toSave = { ...th };
+      if (toSave.wallpaperType === 'video') toSave.wallpaper = '';
+      saveKV(THEME_KEY, toSave);
+    }
   }
 
   ['col-bg', 'col-panel', 'col-accent', 'col-text'].forEach(id => {
-    document.getElementById(id).oninput = e => {
-      currentTheme[id.replace('col-', '')] = e.target.value;
-      applyTheme(currentTheme, true);
-    };
+    document.getElementById(id).oninput = e => { currentTheme[id.replace('col-', '')] = e.target.value; applyTheme(currentTheme, true); };
   });
   document.getElementById('glow-slider').oninput = e => { currentTheme.glow = parseInt(e.target.value); applyTheme(currentTheme, true); };
   document.getElementById('glow-op-slider').oninput = e => { currentTheme.glowOp = parseFloat(e.target.value); applyTheme(currentTheme, true); };
   document.getElementById('blur-slider').oninput = e => { currentTheme.blur = parseInt(e.target.value); applyTheme(currentTheme, true); };
   document.getElementById('dim-slider').oninput = e => { currentTheme.dim = parseFloat(e.target.value); applyTheme(currentTheme, true); };
 
-  document.getElementById('wall-input').onchange = e => {
-    const f = e.target.files[0];
-    if (!f) return;
-    const r = new FileReader();
-    r.onload = ev => { currentTheme.wallpaper = ev.target.result; applyTheme(currentTheme, true); };
-    r.readAsDataURL(f);
+  async function setWallpaperMedia(fileOrObj, isFromPicker = false) {
+    if (currentTheme.wallpaperFile) await deleteNativeFile(currentTheme.wallpaperFile);
+
+    const name = fileOrObj.name || 'wallpaper';
+    const isVid = isVideoFileName(name) || (fileOrObj.type && fileOrObj.type.startsWith('video/')) || (fileOrObj.mimeType && fileOrObj.mimeType.startsWith('video/'));
+
+    if (isVid) {
+      const ext = (name.split('.').pop() || 'mp4').toLowerCase();
+      const fileName = 'wall_' + Date.now() + '.' + ext;
+      let url = '';
+      if (isFromPicker && fileOrObj.data) {
+        url = await saveBinaryFileNative(fileName, fileOrObj.data, true);
+      } else if (!isFromPicker) {
+        url = await saveBinaryFileNative(fileName, fileOrObj, false);
+      }
+      currentTheme.wallpaper = url;
+      currentTheme.wallpaperType = 'video';
+      currentTheme.wallpaperFile = fileName;
+      applyTheme(currentTheme, true);
+    } else {
+      let dataUrl = '';
+      if (isFromPicker && fileOrObj.data) {
+        const mime = fileOrObj.mimeType || 'image/jpeg';
+        dataUrl = 'data:' + mime + ';base64,' + fileOrObj.data;
+      } else {
+        dataUrl = await new Promise(res => {
+          const r = new FileReader();
+          r.onload = ev => res(ev.target.result);
+          r.readAsDataURL(fileOrObj);
+        });
+      }
+      currentTheme.wallpaper = dataUrl;
+      currentTheme.wallpaperType = 'image';
+      currentTheme.wallpaperFile = '';
+      applyTheme(currentTheme, true);
+    }
+  }
+
+  document.getElementById('wall-pick-btn').onclick = async () => {
+    const FilePicker = getCapPlugin('FilePicker');
+    if (FilePicker && FilePicker.pickFiles) {
+      try {
+        const res = await FilePicker.pickFiles({ types: ['image/*', 'video/*'], limit: 1, readData: true });
+        const f = res && res.files && res.files[0];
+        if (f && f.data) {
+          await setWallpaperMedia(f, true);
+          return;
+        }
+      } catch (e) {}
+    }
+    document.getElementById('wall-input').click();
   };
-  document.getElementById('clear-wall-btn').onclick = () => { currentTheme.wallpaper = ''; applyTheme(currentTheme, true); };
-  document.getElementById('reset-theme-btn').onclick = () => {
+
+  document.getElementById('wall-input').onchange = async e => {
+    const f = e.target.files[0];
+    if (f) await setWallpaperMedia(f, false);
+    e.target.value = '';
+  };
+
+  document.getElementById('clear-wall-btn').onclick = async () => {
+    if (currentTheme.wallpaperFile) await deleteNativeFile(currentTheme.wallpaperFile);
+    currentTheme.wallpaper = '';
+    currentTheme.wallpaperType = 'image';
+    currentTheme.wallpaperFile = '';
+    applyTheme(currentTheme, true);
+  };
+
+  document.getElementById('reset-theme-btn').onclick = async () => {
+    if (currentTheme.wallpaperFile) await deleteNativeFile(currentTheme.wallpaperFile);
     const keptFont = currentTheme.fontMeta;
     currentTheme = { ...defaultTheme, fontMeta: keptFont };
     applyTheme(currentTheme, true);
@@ -729,6 +791,9 @@
       const savedLang = await loadKV('meray_lang_v3', 'ru');
       const savedTheme = await loadKV(THEME_KEY, defaultTheme);
       currentTheme = { ...defaultTheme, ...savedTheme };
+      if (currentTheme.wallpaperType === 'video' && currentTheme.wallpaperFile) {
+        currentTheme.wallpaper = await resolveNativeFileUrl(currentTheme.wallpaperFile);
+      }
       applyTheme(currentTheme, false);
       applyLanguage(savedLang, false);
       if (currentTheme.fontMeta) await applyCustomFont(currentTheme.fontMeta, false);
@@ -738,21 +803,24 @@
 
       const savedFx = await loadKV('meray_fx_v3', fxState);
       fxState = { ...fxState, ...savedFx };
-      speedSlider.value = fxState.speed;
-      pitchSlider.value = fxState.pitch;
-      linkPitchChk.checked = fxState.linkPitch;
-      revMix.value = fxState.revMix;
-      revDelay.value = fxState.revDelay;
-      revDecay.value = fxState.revDecay;
-      renderEqUI();
-      updateSpeedPitch(false);
-      updateReverb(false);
+      speedSlider.value = fxState.speed; pitchSlider.value = fxState.pitch; linkPitchChk.checked = fxState.linkPitch;
+      revMix.value = fxState.revMix; revDelay.value = fxState.revDelay; revDecay.value = fxState.revDecay;
+      renderEqUI(); updateSpeedPitch(false); updateReverb(false);
 
-      const metaList = await loadKV('meray_tracks_meta_v3', []);
+      const metaList = await loadKV('meray_tracks_meta_v4', []);
       tracks = [];
       for (const meta of metaList) {
-        const url = await resolveAudioUrlNative(meta.id);
-        if (url) tracks.push({ id: meta.id, full: meta.full, title: meta.title, artist: meta.artist, url, cover: meta.cover || '' });
+        const url = await resolveNativeFileUrl('audio_' + meta.id + '.bin');
+        if (url) {
+          let coverUrl = meta.cover || '';
+          if (meta.coverType === 'video' && meta.coverFile) {
+            coverUrl = await resolveNativeFileUrl(meta.coverFile);
+          }
+          tracks.push({
+            id: meta.id, full: meta.full, title: meta.title, artist: meta.artist,
+            url, cover: coverUrl, coverType: meta.coverType || 'image', coverFile: meta.coverFile || ''
+          });
+        }
       }
 
       const lastTrackId = await loadKV('meray_last_track_v3', null);
@@ -765,8 +833,7 @@
           document.getElementById('mini-title').textContent = t.full;
           document.getElementById('fp-title').textContent = t.title;
           document.getElementById('fp-artist').textContent = t.artist;
-          updateFavButton();
-          updateCoverUI();
+          updateFavButton(); updateCoverUI();
         }
       }
       renderTrackList();
