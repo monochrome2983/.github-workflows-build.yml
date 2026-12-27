@@ -1,4 +1,4 @@
-name: Build Music Player APK
+name: Build Meray APK
 
 on:
   workflow_dispatch:
@@ -29,13 +29,18 @@ jobs:
           java-version: '21'
           distribution: 'temurin'
 
-      - name: Initialize Capacitor Android Project
+      - name: Initialize Capacitor Android Project with Background Audio
         run: |
-          echo '{"name":"custom-audio","version":"1.0.0"}' > package.json
-          npm install @capacitor/core @capacitor/cli @capacitor/android
-          npx cap init "CustomAudio" "com.monochrome.customaudio" --web-dir www
+          echo '{"name":"meray","version":"1.0.0"}' > package.json
+          npm install @capacitor/core @capacitor/cli @capacitor/android @capawesome-team/capacitor-android-foreground-service
+          npx cap init "Meray" "com.monochrome.meray" --web-dir www
           npx cap add android
           npx cap sync android
+
+      - name: Configure Android Permissions for Background Playback
+        run: |
+          MANIFEST="android/app/src/main/AndroidManifest.xml"
+          sed -i 's/<application/<uses-permission android:name="android.permission.FOREGROUND_SERVICE" \/>\n    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" \/>\n    <uses-permission android:name="android.permission.WAKE_LOCK" \/>\n    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" \/>\n    <application/' $MANIFEST
 
       - name: Build Debug APK
         run: |
@@ -46,5 +51,5 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: CustomAudio-APK
+          name: Meray-APK
           path: android/app/build/outputs/apk/debug/*.apk
