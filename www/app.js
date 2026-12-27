@@ -151,82 +151,25 @@
     e.target.value = '';
   };
 
+    // ==========================================
+  // NATIVE ANDROID MEDIA SESSION NOTIFICATION
   // ==========================================
-  // NATIVE NOTIFICATION & FOREGROUND SERVICE
-  // ==========================================
-  let notifPermRequested = false;
-  async function ensureNotificationPermission() {
-    if (notifPermRequested) return;
-    notifPermRequested = true;
-    const FSvc = C.getCapPlugin('ForegroundService');
-    if (FSvc && FSvc.requestPermissions) {
-      try { await C.withTimeout(FSvc.requestPermissions(), 2000, null); } catch (e) {}
+  let mediaSessionReady = false;
+  function initNativeMediaSession() {
+    if (mediaSessionReady) return;
+    const MS = C.getCapPlugin('MediaSession');
+    if (MS && MS.setActionHandler) {
+      mediaSessionReady = true;
+      MS.setActionHandler({ action: 'play' }, () => { audio.play(); updatePlayIcons(true); });
+      MS.setActionHandler({ action: 'pause' }, () => { audio.pause(); updatePlayIcons(false); });
+      MS.setActionHandler({ action: 'previoustrack' }, () => prevTrack());
+      MS.setActionHandler({ action: 'nexttrack' }, () => nextTrack());
+      MS.setActionHandler({ action: 'seekto' }, details => {
+        if (details && isFinite(details.seekTime)) audio.currentTime = details.seekTime;
+      });
     }
-    if (window.Notification && Notification.permission === 'default') {
-      try { await Notification.requestPermission(); } catch (e) {}
-    }
-  }
-
-  let mcReady = false;
-  async function updateSystemNotification(track, isPlaying) {
-    if (!track) return;
-    await ensureNotificationPermission();
-
-    const imgCover = (track.coverType === 'image' && track.cover) ? track.cover : '';
-    const statusText = isPlaying
-      ? (C.getLang() === 'en' ? 'Playing • ' : 'Играет • ') + track.artist
-      : (C.getLang() === 'en' ? 'Paused • ' : 'Пауза • ') + track.artist;
-
-    const FSvc = C.getCapPlugin('ForegroundService');
-    if (FSvc) {
-      try {
-        if (isPlaying && FSvc.startForegroundService) {
-          await FSvc.startForegroundService({
-            id: 7701, title: track.title, body: statusText, smallIcon: 'ic_launcher',
-            buttons: [{ id: 1, title: '⏮' }, { id: 2, title: '⏸' }, { id: 3, title: '⏭' }]
-          });
-        } else if (!isPlaying && FSvc.updateForegroundService) {
-          await FSvc.updateForegroundService({
-            id: 7701, title: track.title, body: statusText, smallIcon: 'ic_launcher',
-            buttons: [{ id: 1, title: '⏮' }, { id: 2, title: '▶' }, { id: 3, title: '⏭' }]
-          });
-        }
-      } catch (e) {}
-    }
-
-    const MC = window.MusicControls || (window.cordova && window.cordova.plugins && window.cordova.plugins.MusicControls);
-    if (MC) {
-      if (!mcReady) {
-        mcReady = true;
-        MC.subscribe(act => {
-          let msg = act;
-          try { msg = JSON.parse(act).message; } catch (e) {}
-          if (msg === 'music-controls-pause') { audio.pause(); updatePlayIcons(false); }
-          else if (msg === 'music-controls-play') { audio.play(); updatePlayIcons(true); }
-          else if (msg === 'music-controls-next') nextTrack();
-          else if (msg === 'music-controls-previous') prevTrack();
-          else if (msg === 'music-controls-destroy') { audio.pause(); updatePlayIcons(false); }
-        });
-        MC.listen();
-      }
-      try {
-        MC.create({
-          track: track.title, artist: statusText, album: 'Meray', cover: imgCover,
-          isPlaying, dismissable: false, hasPrev: true, hasNext: true, hasClose: true,
-          ticker: 'Meray: ' + track.full, playIcon: 'media_play', pauseIcon: 'media_pause',
-          prevIcon: 'media_prev', nextIcon: 'media_next', closeIcon: 'media_close', notificationIcon: 'notification'
-        }, () => {}, () => {});
-        MC.updateIsPlaying(isPlaying);
-      } catch (e) {}
-    }
-
     if ('mediaSession' in navigator) {
       try {
-        navigator.mediaSession.metadata = new MediaMetadata({
-          title: track.title, artist: statusText, album: 'Meray',
-          artwork: imgCover ? [{ src: imgCover, sizes: '512x512', type: 'image/png' }] : []
-        });
-        navigator.mediaSession.playbackState = isPlaying ? 'playing' : 'paused';
         navigator.mediaSession.setActionHandler('play', () => { audio.play(); updatePlayIcons(true); });
         navigator.mediaSession.setActionHandler('pause', () => { audio.pause(); updatePlayIcons(false); });
         navigator.mediaSession.setActionHandler('previoustrack', prevTrack);
@@ -235,7 +178,51 @@
     }
   }
 
-  let favSet = new Set();
+  async function updateSystemNotification(track, isPlaying) {
+    if (!track) return;
+    initNativeMediaSession();
+
+    const imgCover = (track.coverType === 'image' && track.cover) ? track.cover : '';
+    const statusPrefix = isPlaying
+      ? (C.getLang() === 'en' ? 'Playing • ' : 'Играет • ')
+      : (C.getLang() === 'en' ? 'Paused • ' : 'Пауза • ');
+    const artistWithStatus = statusPrefix + track.artist;
+
+    const MS = C.getCapPlugin('MediaSession');
+    if (MS) {
+      try {
+        await MS.setMetadata({
+          title: track.title,
+          artist: artistWithStatus,
+          album: 'Meray',
+          artwork: imgCover ? [{ src: imgCover, sizes: '512x512', type: 'image/png' }] : []
+        });
+        await MS.setPlaybackState({
+          playbackState: isPlaying ? 'playing' : 'paused'
+        });
+        if (isFinite(audio.duration) && audio.duration > 0) {
+          await MS.setPositionState({
+            duration: audio.duration,
+            playbackRate: audio.playbackRate || 1,
+            position: audio.currentTime || 0
+          });
+        }
+      } catch (e) {}
+    }
+
+    if ('mediaSession' in navigator) {
+      try {
+        navigator.mediaSession.metadata = new MediaMetadata({
+          title: track.title,
+          artist: artistWithStatus,
+          album: 'Meray',
+          artwork: imgCover ? [{ src: imgCover, sizes: '512x512', type: 'image/png' }] : []
+        });
+        navigator.mediaSession.playbackState = isPlaying ? 'playing' : 'paused';
+      } catch (e) {}
+    }
+  }
+
   let audioCtx = null, sourceNode = null, eqNodes = [];
   let dryGain = null, wetGain = null, delayNode = null, feedbackGain = null, reverbFilter = null;
   let fxState = { eqMode: 5, eqGains5: [0,0,0,0,0], eqGains10: [0,0,0,0,0,0,0,0,0,0], speed: 1.00, pitch: 0.00, linkPitch: true, revMix: 0, revDelay: 0.18, revDecay: 0.45 };
@@ -695,7 +682,6 @@
 
   (async function bootstrap() {
     try {
-      await ensureNotificationPermission();
       const savedLang = await C.loadKV('meray_lang_v3', 'ru');
       const savedTheme = await C.loadKV(THEME_KEY, defaultTheme);
       currentTheme = { ...defaultTheme, ...savedTheme };
