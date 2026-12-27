@@ -1,50 +1,957 @@
-name: Build Music Player APK
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Custom Audio Player</title>
+<style>
+  :root {
+    --bg: #0f111a;
+    --panel: rgba(24, 27, 40, 0.85);
+    --accent: #7c4dff;
+    --text: #f5f6fa;
+    --text-sec: #9aa0b8;
+    --border: rgba(255, 255, 255, 0.08);
+    --blur: 10px;
+    --dim: 0.55;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
+  body {
+    background-color: var(--bg);
+    color: var(--text);
+    height: 100vh;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+  }
 
-on:
-  workflow_dispatch:
+  /* Wallpaper Layer */
+  #wallpaper-layer {
+    position: fixed;
+    inset: -20px;
+    background-size: cover;
+    background-position: center;
+    filter: blur(var(--blur));
+    z-index: -2;
+    transition: filter 0.2s;
+  }
+  #wallpaper-dim {
+    position: fixed;
+    inset: 0;
+    background: var(--bg);
+    opacity: var(--dim);
+    z-index: -1;
+  }
 
-jobs:
-  build:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+  /* Header & Tabs */
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 16px;
+    background: var(--panel);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+    gap: 10px;
+  }
+  .title { font-weight: 800; font-size: 17px; letter-spacing: 0.3px; }
+  .folder-btn {
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    padding: 8px 14px;
+    border-radius: 10px;
+    font-weight: 700;
+    font-size: 13px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
 
-      - name: Prepare www directory
-        run: |
-          mkdir -p www
-          if [ ! -f www/index.html ]; then
-            HTML_FILE=$(find . -maxdepth 2 -name "*.html" | head -n 1)
-            cp "$HTML_FILE" www/index.html
-          fi
+  .nav-tabs {
+    display: flex;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+  }
+  .nav-tab {
+    flex: 1;
+    text-align: center;
+    padding: 11px 6px;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text-sec);
+    cursor: pointer;
+    border-bottom: 3px solid transparent;
+    transition: 0.2s;
+  }
+  .nav-tab.active {
+    color: var(--accent);
+    border-bottom-color: var(--accent);
+  }
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: '20'
+  /* Sections */
+  .content {
+    flex: 1;
+    overflow-y: auto;
+    padding: 14px;
+    padding-bottom: 155px;
+  }
+  .section { display: none; flex-direction: column; gap: 14px; }
+  .section.active { display: flex; }
 
-      - name: Setup JDK 21
-        uses: actions/setup-java@v4
-        with:
-          java-version: '21'
-          distribution: 'temurin'
+  .card {
+    background: var(--panel);
+    backdrop-filter: blur(12px);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 14px;
+  }
+  .card-title {
+    font-size: 14px;
+    font-weight: 800;
+    margin-bottom: 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    color: var(--text);
+  }
 
-      - name: Initialize Capacitor Android Project
-        run: |
-          echo '{"name":"custom-audio","version":"1.0.0"}' > package.json
-          npm install @capacitor/core @capacitor/cli @capacitor/android
-          npx cap init "CustomAudio" "com.monochrome.customaudio" --web-dir www
-          npx cap add android
-          npx cap sync android
+  /* Playlist */
+  .search-box {
+    width: 100%;
+    padding: 10px 14px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    background: rgba(0,0,0,0.25);
+    color: var(--text);
+    font-size: 14px;
+    outline: none;
+  }
+  .track-list { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+  .track-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: rgba(255,255,255,0.03);
+    cursor: pointer;
+    transition: 0.15s;
+  }
+  .track-item:hover { background: rgba(255,255,255,0.08); }
+  .track-item.playing {
+    background: rgba(255,255,255,0.12);
+    border-left: 4px solid var(--accent);
+  }
+  .track-num { font-size: 12px; color: var(--text-sec); width: 24px; text-align: center; font-weight: 700; }
+  .track-name { flex: 1; font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-      - name: Build Debug APK
-        run: |
-          cd android
-          chmod +x gradlew
-          ./gradlew assembleDebug
+  /* Controls & Sliders */
+  .row-between { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 8px; }
+  .label-sm { font-size: 13px; color: var(--text-sec); font-weight: 600; }
+  .val-badge { font-size: 12px; font-weight: 800; color: var(--accent); background: rgba(255,255,255,0.08); padding: 3px 8px; border-radius: 8px; }
 
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: CustomAudio-APK
-          path: android/app/build/outputs/apk/debug/*.apk
+  input[type="range"] {
+    width: 100%;
+    accent-color: var(--accent);
+    cursor: pointer;
+    height: 6px;
+    border-radius: 4px;
+  }
+
+  .chip-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .chip {
+    padding: 6px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: rgba(255,255,255,0.05);
+    color: var(--text);
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .chip.active, .chip:active {
+    background: var(--accent);
+    color: #fff;
+    border-color: var(--accent);
+  }
+
+  /* Equalizer Vertical Sliders */
+  .eq-grid {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 4px;
+    height: 170px;
+    padding: 10px 4px 4px;
+  }
+  .eq-band {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    height: 100%;
+    justify-content: space-between;
+  }
+  .eq-slider-wrap {
+    height: 115px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .eq-band input[type="range"] {
+    width: 110px;
+    transform: rotate(-90deg);
+  }
+  .eq-freq { font-size: 10px; color: var(--text-sec); font-weight: 700; }
+  .eq-db { font-size: 10px; color: var(--accent); font-weight: 800; }
+
+  /* Theme Color Pickers */
+  .color-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .color-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: rgba(0,0,0,0.2);
+    padding: 8px 10px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+  }
+  .color-item input[type="color"] {
+    width: 32px;
+    height: 28px;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+  }
+
+  /* Bottom Player Bar */
+  .player-dock {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background: var(--panel);
+    backdrop-filter: blur(18px);
+    border-top: 1px solid var(--border);
+    padding: 10px 16px 14px;
+    z-index: 30;
+  }
+  .now-title {
+    font-size: 14px;
+    font-weight: 800;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-bottom: 6px;
+    text-align: center;
+  }
+  .progress-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 11px;
+    color: var(--text-sec);
+    margin-bottom: 8px;
+  }
+  .controls-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+  }
+  .ctrl-btn {
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    border: none;
+    background: rgba(255,255,255,0.08);
+    color: var(--text);
+    font-size: 17px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .ctrl-btn.play-main {
+    width: 52px;
+    height: 52px;
+    background: var(--accent);
+    color: #fff;
+    font-size: 20px;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.4);
+  }
+  .ctrl-btn.active-toggle {
+    color: var(--accent);
+    border: 1px solid var(--accent);
+  }
+</style>
+</head>
+<body>
+
+  <div id="wallpaper-layer"></div>
+  <div id="wallpaper-dim"></div>
+
+  <div class="header">
+    <div class="title">🎵 Custom Audio</div>
+    <label class="folder-btn">
+      📂 Выбрать папку
+      <input type="file" id="folder-input" webkitdirectory directory multiple accept="audio/*" style="display:none;">
+    </label>
+  </div>
+
+  <div class="nav-tabs">
+    <div class="nav-tab active" data-tab="tracks">Треки</div>
+    <div class="nav-tab" data-tab="eq">Эквалайзер</div>
+    <div class="nav-tab" data-tab="fx">Speed / Reverb</div>
+    <div class="nav-tab" data-tab="theme">Тема и обои</div>
+  </div>
+
+  <div class="content">
+    <!-- TAB 1: TRACKS -->
+    <div class="section active" id="tab-tracks">
+      <div class="card">
+        <div class="row-between">
+          <span class="label-sm" id="folder-status">Папка не выбрана</span>
+          <label class="chip" style="cursor:pointer;">
+            + Добавить файлы
+            <input type="file" id="files-input" multiple accept="audio/*" style="display:none;">
+          </label>
+        </div>
+        <input type="text" class="search-box" id="search-input" placeholder="Поиск по названию трека...">
+        <div class="track-list" id="track-list">
+          <div style="text-align:center; padding:30px 10px; color:var(--text-sec); font-size:13px;">
+            Нажми <b>«📂 Выбрать папку»</b> сверху, чтобы загрузить всю музыку из выбранной папки.
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 2: EQUALIZER -->
+    <div class="section" id="tab-eq">
+      <div class="card">
+        <div class="card-title">
+          <span>Эквалайзер</span>
+          <div style="display:flex; gap:6px;">
+            <button class="chip active" id="eq-5-btn">5 полос</button>
+            <button class="chip" id="eq-10-btn">10 полос</button>
+            <button class="chip" id="eq-reset-btn">Сброс</button>
+          </div>
+        </div>
+        <div class="eq-grid" id="eq-grid"></div>
+        <div class="chip-row">
+          <button class="chip" onclick="applyEqPreset('flat')">Flat (Ровный)</button>
+          <button class="chip" onclick="applyEqPreset('bass')">Bass Boost</button>
+          <button class="chip" onclick="applyEqPreset('vocal')">Чистый вокал</button>
+          <button class="chip" onclick="applyEqPreset('club')">Electronic / Club</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 3: SPEED, PITCH & REVERB -->
+    <div class="section" id="tab-fx">
+      <div class="card">
+        <div class="card-title">
+          <span>Скорость (Speed) и Тон (Pitch)</span>
+          <button class="chip" id="reset-speed-btn">Сброс (1.0x)</button>
+        </div>
+
+        <div class="row-between">
+          <span class="label-sm">Скорость воспроизведения (Speed)</span>
+          <span class="val-badge" id="speed-val">1.00x</span>
+        </div>
+        <input type="range" id="speed-slider" min="0.50" max="1.50" step="0.01" value="1.00">
+
+        <div class="chip-row" style="margin-bottom:14px;">
+          <button class="chip" onclick="setSpeed(0.80)">0.80x</button>
+          <button class="chip" onclick="setSpeed(0.85)">0.85x</button>
+          <button class="chip" onclick="setSpeed(0.90)">0.90x</button>
+          <button class="chip" onclick="setSpeed(0.95)">0.95x</button>
+          <button class="chip active" onclick="setSpeed(1.00)">1.00x</button>
+          <button class="chip" onclick="setSpeed(1.15)">1.15x</button>
+          <button class="chip" onclick="setSpeed(1.25)">1.25x</button>
+        </div>
+
+        <div class="row-between">
+          <span class="label-sm">Связать Pitch со скоростью (Slowed / Nightcore)</span>
+          <input type="checkbox" id="link-pitch-chk" checked style="width:18px; height:18px; accent-color:var(--accent);">
+        </div>
+
+        <div class="row-between" style="margin-top:10px;">
+          <span class="label-sm">Коррекция тона (Pitch / Высота)</span>
+          <span class="val-badge" id="pitch-val">0.00</span>
+        </div>
+        <input type="range" id="pitch-slider" min="-0.50" max="0.50" step="0.01" value="0.00">
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>Reverb / Эхо</span>
+          <button class="chip" id="reset-reverb-btn">Выключить</button>
+        </div>
+
+        <div class="row-between">
+          <span class="label-sm">Сила эффекта (Mix / Wet)</span>
+          <span class="val-badge" id="rev-mix-val">0%</span>
+        </div>
+        <input type="range" id="rev-mix-slider" min="0" max="1" step="0.01" value="0">
+
+        <div class="row-between" style="margin-top:12px;">
+          <span class="label-sm">Задержка эха (Delay Time)</span>
+          <span class="val-badge" id="rev-delay-val">0.18 с</span>
+        </div>
+        <input type="range" id="rev-delay-slider" min="0.02" max="0.80" step="0.01" value="0.18">
+
+        <div class="row-between" style="margin-top:12px;">
+          <span class="label-sm">Длина хвоста / Затухание (Decay)</span>
+          <span class="val-badge" id="rev-decay-val">45%</span>
+        </div>
+        <input type="range" id="rev-decay-slider" min="0" max="0.88" step="0.01" value="0.45">
+
+        <div class="chip-row">
+          <button class="chip" onclick="applyReverbPreset(0, 0.18, 0.45)">Выкл</button>
+          <button class="chip" onclick="applyReverbPreset(0.35, 0.08, 0.40)">Room (Комната)</button>
+          <button class="chip" onclick="applyReverbPreset(0.55, 0.22, 0.65)">Hall (Концертный зал)</button>
+          <button class="chip" onclick="applyReverbPreset(0.65, 0.38, 0.78)">Deep Echo (Глубокое эхо)</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 4: THEME & WALLPAPER -->
+    <div class="section" id="tab-theme">
+      <div class="card">
+        <div class="card-title">
+          <span>Цвета интерфейса</span>
+          <button class="chip" id="reset-theme-btn">Сбросить тему</button>
+        </div>
+        <div class="color-grid">
+          <div class="color-item">
+            <span class="label-sm">Фон</span>
+            <input type="color" id="col-bg" value="#0f111a">
+          </div>
+          <div class="color-item">
+            <span class="label-sm">Разделы / Карточки</span>
+            <input type="color" id="col-panel" value="#181b28">
+          </div>
+          <div class="color-item">
+            <span class="label-sm">Главный акцент</span>
+            <input type="color" id="col-accent" value="#7c4dff">
+          </div>
+          <div class="color-item">
+            <span class="label-sm">Цвет текста</span>
+            <input type="color" id="col-text" value="#f5f6fa">
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>Обои на фон</span>
+          <button class="chip" id="clear-wall-btn">Убрать обои</button>
+        </div>
+        <label class="folder-btn" style="width:100%; justify-content:center; margin-bottom:14px;">
+          🖼 Выбрать картинку для обоев
+          <input type="file" id="wall-input" accept="image/*" style="display:none;">
+        </label>
+
+        <div class="row-between">
+          <span class="label-sm">Размытие обоев (Blur)</span>
+          <span class="val-badge" id="blur-val">10 px</span>
+        </div>
+        <input type="range" id="blur-slider" min="0" max="30" step="1" value="10">
+
+        <div class="row-between" style="margin-top:12px;">
+          <span class="label-sm">Затемнение фона</span>
+          <span class="val-badge" id="dim-val">55%</span>
+        </div>
+        <input type="range" id="dim-slider" min="0" max="0.95" step="0.05" value="0.55">
+      </div>
+    </div>
+  </div>
+
+  <!-- DOCK PLAYER -->
+  <div class="player-dock">
+    <div class="now-title" id="now-playing">Выберите папку с музыкой</div>
+    <div class="progress-row">
+      <span id="time-cur">0:00</span>
+      <input type="range" id="seek-slider" min="0" max="100" value="0" step="0.1">
+      <span id="time-dur">0:00</span>
+    </div>
+    <div class="controls-row">
+      <button class="ctrl-btn" id="shuffle-btn" title="Перемешать">🔀</button>
+      <button class="ctrl-btn" id="prev-btn" title="Назад">⏮</button>
+      <button class="ctrl-btn play-main" id="play-btn" title="Пуск/Пауза">▶</button>
+      <button class="ctrl-btn" id="next-btn" title="Вперёд">⏭</button>
+      <button class="ctrl-btn" id="repeat-btn" title="Повтор">🔁</button>
+    </div>
+  </div>
+
+  <audio id="audio-el" crossorigin="anonymous"></audio>
+
+<script>
+(function() {
+  const audio = document.getElementById('audio-el');
+  let tracks = [];
+  let currentIndex = -1;
+  let isShuffle = false;
+  let isRepeat = false;
+
+  // Web Audio API Nodes
+  let audioCtx = null;
+  let sourceNode = null;
+  let eqNodes = [];
+  let dryGain = null;
+  let wetGain = null;
+  let delayNode = null;
+  let feedbackGain = null;
+  let reverbFilter = null;
+
+  let eqMode = 5; // 5 or 10
+  const FREQS_5 = [60, 230, 910, 3600, 14000];
+  const FREQS_10 = [32, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
+  let eqGains5 = [0, 0, 0, 0, 0];
+  let eqGains10 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+
+  function initAudioEngine() {
+    if (audioCtx) return;
+    const AudioContext = window.AudioContext || window.webkitAudioContext;
+    audioCtx = new AudioContext();
+    sourceNode = audioCtx.createMediaElementSource(audio);
+
+    // Create 10 BiquadFilters (we bypass unused ones in 5-band mode)
+    eqNodes = FREQS_10.map(freq => {
+      const filter = audioCtx.createBiquadFilter();
+      filter.type = 'peaking';
+      filter.frequency.value = freq;
+      filter.Q.value = 1.4;
+      filter.gain.value = 0;
+      return filter;
+    });
+
+    // Connect EQ chain
+    sourceNode.connect(eqNodes[0]);
+    for (let i = 0; i < eqNodes.length - 1; i++) {
+      eqNodes[i].connect(eqNodes[i + 1]);
+    }
+    const lastEq = eqNodes[eqNodes.length - 1];
+
+    // Reverb / Echo Network
+    dryGain = audioCtx.createGain();
+    wetGain = audioCtx.createGain();
+    delayNode = audioCtx.createDelay(2.0);
+    feedbackGain = audioCtx.createGain();
+    reverbFilter = audioCtx.createBiquadFilter();
+
+    dryGain.gain.value = 1.0;
+    wetGain.gain.value = 0.0;
+    delayNode.delayTime.value = 0.18;
+    feedbackGain.gain.value = 0.45;
+    reverbFilter.type = 'lowpass';
+    reverbFilter.frequency.value = 3200;
+
+    lastEq.connect(dryGain);
+    dryGain.connect(audioCtx.destination);
+
+    lastEq.connect(delayNode);
+    delayNode.connect(reverbFilter);
+    reverbFilter.connect(feedbackGain);
+    feedbackGain.connect(delayNode);
+    reverbFilter.connect(wetGain);
+    wetGain.connect(audioCtx.destination);
+
+    applyEqToNodes();
+  }
+
+  function applyEqToNodes() {
+    if (!audioCtx) return;
+    if (eqMode === 5) {
+      eqNodes.forEach((node, i) => {
+        if (i < 5) {
+          node.frequency.value = FREQS_5[i];
+          node.gain.value = eqGains5[i];
+        } else {
+          node.gain.value = 0;
+        }
+      });
+    } else {
+      eqNodes.forEach((node, i) => {
+        node.frequency.value = FREQS_10[i];
+        node.gain.value = eqGains10[i];
+      });
+    }
+  }
+
+  function renderEqUI() {
+    const grid = document.getElementById('eq-grid');
+    grid.innerHTML = '';
+    const freqs = eqMode === 5 ? FREQS_5 : FREQS_10;
+    const gains = eqMode === 5 ? eqGains5 : eqGains10;
+
+    freqs.forEach((f, idx) => {
+      const label = f >= 1000 ? (f / 1000) + 'k' : f;
+      const band = document.createElement('div');
+      band.className = 'eq-band';
+      band.innerHTML = `
+        <div class="eq-db" id="eq-db-${idx}">${gains[idx] > 0 ? '+' + gains[idx] : gains[idx]}</div>
+        <div class="eq-slider-wrap">
+          <input type="range" min="-12" max="12" step="0.5" value="${gains[idx]}" data-idx="${idx}">
+        </div>
+        <div class="eq-freq">${label}</div>
+      `;
+      const slider = band.querySelector('input');
+      slider.oninput = e => {
+        const val = parseFloat(e.target.value);
+        gains[idx] = val;
+        document.getElementById(`eq-db-${idx}`).textContent = val > 0 ? '+' + val : val;
+        applyEqToNodes();
+      };
+      grid.appendChild(band);
+    });
+  }
+
+  document.getElementById('eq-5-btn').onclick = () => {
+    eqMode = 5;
+    document.getElementById('eq-5-btn').classList.add('active');
+    document.getElementById('eq-10-btn').classList.remove('active');
+    renderEqUI();
+    applyEqToNodes();
+  };
+
+  document.getElementById('eq-10-btn').onclick = () => {
+    eqMode = 10;
+    document.getElementById('eq-10-btn').classList.add('active');
+    document.getElementById('eq-5-btn').classList.remove('active');
+    renderEqUI();
+    applyEqToNodes();
+  };
+
+  document.getElementById('eq-reset-btn').onclick = () => {
+    eqGains5 = [0, 0, 0, 0, 0];
+    eqGains10 = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    renderEqUI();
+    applyEqToNodes();
+  };
+
+  window.applyEqPreset = function(name) {
+    const presets5 = {
+      flat: [0, 0, 0, 0, 0],
+      bass: [8, 5, 0, -1, 1],
+      vocal: [-2, 1, 5, 4, 1],
+      club: [6, 3, -2, 3, 6]
+    };
+    const presets10 = {
+      flat: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      bass: [9, 7, 5, 2, 0, -1, 0, 1, 2, 2],
+      vocal: [-3, -2, 0, 2, 4, 5, 4, 3, 1, 0],
+      club: [7, 5, 3, 0, -2, -1, 2, 4, 6, 7]
+    };
+    eqGains5 = [...presets5[name]];
+    eqGains10 = [...presets10[name]];
+    renderEqUI();
+    applyEqToNodes();
+  };
+
+  // Speed & Pitch Controls
+  const speedSlider = document.getElementById('speed-slider');
+  const pitchSlider = document.getElementById('pitch-slider');
+  const linkPitchChk = document.getElementById('link-pitch-chk');
+
+  function updateSpeedAndPitch() {
+    const spd = parseFloat(speedSlider.value);
+    const pitchOffset = parseFloat(pitchSlider.value);
+    document.getElementById('speed-val').textContent = spd.toFixed(2) + 'x';
+    document.getElementById('pitch-val').textContent = (pitchOffset >= 0 ? '+' : '') + pitchOffset.toFixed(2);
+
+    if (linkPitchChk.checked) {
+      audio.preservesPitch = false;
+      audio.mozPreservesPitch = false;
+      audio.webkitPreservesPitch = false;
+      audio.playbackRate = spd;
+    } else {
+      audio.preservesPitch = true;
+      audio.mozPreservesPitch = true;
+      audio.webkitPreservesPitch = true;
+      audio.playbackRate = Math.max(0.25, Math.min(4.0, spd + pitchOffset));
+    }
+  }
+
+  window.setSpeed = function(val) {
+    speedSlider.value = val;
+    updateSpeedAndPitch();
+  };
+
+  speedSlider.oninput = updateSpeedAndPitch;
+  pitchSlider.oninput = updateSpeedAndPitch;
+  linkPitchChk.onchange = updateSpeedAndPitch;
+
+  document.getElementById('reset-speed-btn').onclick = () => {
+    speedSlider.value = 1.00;
+    pitchSlider.value = 0.00;
+    updateSpeedAndPitch();
+  };
+
+  // Reverb Controls
+  const revMix = document.getElementById('rev-mix-slider');
+  const revDelay = document.getElementById('rev-delay-slider');
+  const revDecay = document.getElementById('rev-decay-slider');
+
+  function updateReverb() {
+    const mix = parseFloat(revMix.value);
+    const dly = parseFloat(revDelay.value);
+    const dec = parseFloat(revDecay.value);
+
+    document.getElementById('rev-mix-val').textContent = Math.round(mix * 100) + '%';
+    document.getElementById('rev-delay-val').textContent = dly.toFixed(2) + ' с';
+    document.getElementById('rev-decay-val').textContent = Math.round(dec * 100) + '%';
+
+    if (audioCtx) {
+      wetGain.gain.value = mix;
+      dryGain.gain.value = 1 - (mix * 0.35);
+      delayNode.delayTime.value = dly;
+      feedbackGain.gain.value = dec;
+    }
+  }
+
+  window.applyReverbPreset = function(mix, dly, dec) {
+    revMix.value = mix;
+    revDelay.value = dly;
+    revDecay.value = dec;
+    updateReverb();
+  };
+
+  revMix.oninput = updateReverb;
+  revDelay.oninput = updateReverb;
+  revDecay.oninput = updateReverb;
+  document.getElementById('reset-reverb-btn').onclick = () => applyReverbPreset(0, 0.18, 0.45);
+
+  // Folder & Track Loading
+  function handleFiles(fileList) {
+    const audioFiles = Array.from(fileList).filter(f =>
+      f.type.startsWith('audio/') || /\.(mp3|wav|ogg|flac|m4a|aac|opus)$/i.test(f.name)
+    );
+    if (!audioFiles.length) {
+      alert('В выбранной папке не найдено аудиофайлов.');
+      return;
+    }
+    tracks = audioFiles.map(f => ({
+      name: f.name.replace(/\.[^/.]+$/, ''),
+      url: URL.createObjectURL(f)
+    }));
+    const folderName = fileList[0].webkitRelativePath ? fileList[0].webkitRelativePath.split('/')[0] : 'Выбранные треки';
+    document.getElementById('folder-status').textContent = `📁 ${folderName} (${tracks.length} шт.)`;
+    renderTrackList();
+    playTrack(0);
+  }
+
+  document.getElementById('folder-input').onchange = e => handleFiles(e.target.files);
+  document.getElementById('files-input').onchange = e => handleFiles(e.target.files);
+
+  function renderTrackList() {
+    const list = document.getElementById('track-list');
+    const q = document.getElementById('search-input').value.toLowerCase();
+    list.innerHTML = '';
+
+    tracks.forEach((t, idx) => {
+      if (q && !t.name.toLowerCase().includes(q)) return;
+      const item = document.createElement('div');
+      item.className = 'track-item' + (idx === currentIndex ? ' playing' : '');
+      item.innerHTML = `
+        <div class="track-num">${idx === currentIndex ? '▶' : idx + 1}</div>
+        <div class="track-name">${t.name}</div>
+      `;
+      item.onclick = () => playTrack(idx);
+      list.appendChild(item);
+    });
+  }
+
+  document.getElementById('search-input').oninput = renderTrackList;
+
+  function playTrack(idx) {
+    if (idx < 0 || idx >= tracks.length) return;
+    initAudioEngine();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+
+    currentIndex = idx;
+    audio.src = tracks[idx].url;
+    updateSpeedAndPitch();
+    updateReverb();
+    audio.play();
+    document.getElementById('now-playing').textContent = tracks[idx].name;
+    document.getElementById('play-btn').textContent = '⏸';
+    renderTrackList();
+  }
+
+  document.getElementById('play-btn').onclick = () => {
+    if (!tracks.length) return;
+    initAudioEngine();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    if (audio.paused) {
+      audio.play();
+      document.getElementById('play-btn').textContent = '⏸';
+    } else {
+      audio.pause();
+      document.getElementById('play-btn').textContent = '▶';
+    }
+  };
+
+  function nextTrack() {
+    if (!tracks.length) return;
+    if (isShuffle) {
+      playTrack(Math.floor(Math.random() * tracks.length));
+    } else {
+      playTrack((currentIndex + 1) % tracks.length);
+    }
+  }
+
+  document.getElementById('next-btn').onclick = nextTrack;
+  document.getElementById('prev-btn').onclick = () => {
+    if (!tracks.length) return;
+    playTrack((currentIndex - 1 + tracks.length) % tracks.length);
+  };
+
+  audio.onended = () => {
+    if (isRepeat) {
+      audio.currentTime = 0;
+      audio.play();
+    } else {
+      nextTrack();
+    }
+  };
+
+  document.getElementById('shuffle-btn').onclick = e => {
+    isShuffle = !isShuffle;
+    e.currentTarget.classList.toggle('active-toggle', isShuffle);
+  };
+
+  document.getElementById('repeat-btn').onclick = e => {
+    isRepeat = !isRepeat;
+    e.currentTarget.classList.toggle('active-toggle', isRepeat);
+  };
+
+  // Seek & Time
+  const seekSlider = document.getElementById('seek-slider');
+  function fmtTime(sec) {
+    if (!isFinite(sec)) return '0:00';
+    const m = Math.floor(sec / 60);
+    const s = Math.floor(sec % 60);
+    return m + ':' + String(s).padStart(2, '0');
+  }
+
+  audio.ontimeupdate = () => {
+    if (audio.duration) {
+      seekSlider.value = (audio.currentTime / audio.duration) * 100;
+      document.getElementById('time-cur').textContent = fmtTime(audio.currentTime);
+      document.getElementById('time-dur').textContent = fmtTime(audio.duration);
+    }
+  };
+
+  seekSlider.oninput = () => {
+    if (audio.duration) {
+      audio.currentTime = (seekSlider.value / 100) * audio.duration;
+    }
+  };
+
+  // Tabs
+  document.querySelectorAll('.nav-tab').forEach(tab => {
+    tab.onclick = () => {
+      document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+      document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+      tab.classList.add('active');
+      document.getElementById('tab-' + tab.dataset.tab).classList.add('active');
+    };
+  });
+
+  // Theme & Wallpaper Customization
+  const THEME_KEY = 'custom_audio_theme_v1';
+  const defaultTheme = {
+    bg: '#0f111a',
+    panel: '#181b28',
+    accent: '#7c4dff',
+    text: '#f5f6fa',
+    blur: 10,
+    dim: 0.55,
+    wallpaper: ''
+  };
+
+  function hexToRgba(hex, alpha) {
+    const r = parseInt(hex.slice(1, 3), 16);
+    const g = parseInt(hex.slice(3, 5), 16);
+    const b = parseInt(hex.slice(5, 7), 16);
+    return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+  }
+
+  function applyTheme(th) {
+    document.documentElement.style.setProperty('--bg', th.bg);
+    document.documentElement.style.setProperty('--panel', hexToRgba(th.panel, 0.85));
+    document.documentElement.style.setProperty('--accent', th.accent);
+    document.documentElement.style.setProperty('--text', th.text);
+    document.documentElement.style.setProperty('--blur', th.blur + 'px');
+    document.documentElement.style.setProperty('--dim', th.dim);
+
+    document.getElementById('col-bg').value = th.bg;
+    document.getElementById('col-panel').value = th.panel;
+    document.getElementById('col-accent').value = th.accent;
+    document.getElementById('col-text').value = th.text;
+    document.getElementById('blur-slider').value = th.blur;
+    document.getElementById('blur-val').textContent = th.blur + ' px';
+    document.getElementById('dim-slider').value = th.dim;
+    document.getElementById('dim-val').textContent = Math.round(th.dim * 100) + '%';
+
+    const wall = document.getElementById('wallpaper-layer');
+    wall.style.backgroundImage = th.wallpaper ? `url(${th.wallpaper})` : 'none';
+    try { localStorage.setItem(THEME_KEY, JSON.stringify(th)); } catch (e) {}
+  }
+
+  let currentTheme = defaultTheme;
+  try {
+    const saved = JSON.parse(localStorage.getItem(THEME_KEY));
+    if (saved) currentTheme = { ...defaultTheme, ...saved };
+  } catch (e) {}
+
+  ['col-bg', 'col-panel', 'col-accent', 'col-text'].forEach(id => {
+    document.getElementById(id).oninput = e => {
+      const key = id.replace('col-', '');
+      currentTheme[key] = e.target.value;
+      applyTheme(currentTheme);
+    };
+  });
+
+  document.getElementById('blur-slider').oninput = e => {
+    currentTheme.blur = parseInt(e.target.value);
+    applyTheme(currentTheme);
+  };
+
+  document.getElementById('dim-slider').oninput = e => {
+    currentTheme.dim = parseFloat(e.target.value);
+    applyTheme(currentTheme);
+  };
+
+  document.getElementById('wall-input').onchange = e => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = ev => {
+      currentTheme.wallpaper = ev.target.result;
+      applyTheme(currentTheme);
+    };
+    reader.readAsDataURL(file);
+  };
+
+  document.getElementById('clear-wall-btn').onclick = () => {
+    currentTheme.wallpaper = '';
+    applyTheme(currentTheme);
+  };
+
+  document.getElementById('reset-theme-btn').onclick = () => {
+    currentTheme = { ...defaultTheme };
+    applyTheme(currentTheme);
+  };
+
+  renderEqUI();
+  applyTheme(currentTheme);
+})();
+</script>
+</body>
+</html>
