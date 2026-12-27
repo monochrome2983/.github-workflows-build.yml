@@ -120,53 +120,24 @@
   };
 
   // ==========================================
-  // NATIVE ANDROID NOTIFICATION (MUSIC CONTROLS)
+  // NATIVE ANDROID MEDIA NOTIFICATION BRIDGE
   // ==========================================
-  let mcReady = false;
+  window.merayMediaCmd = function(cmd) {
+    if (cmd === 'toggle') togglePlay();
+    else if (cmd === 'next') nextTrack();
+    else if (cmd === 'prev') prevTrack();
+  };
+
   function updateSystemNotification(track, isPlaying) {
     if (!track) return;
-
-    const imgCover = (track.coverType === 'image' && track.cover) ? track.cover : '';
     const statusPrefix = isPlaying
       ? (C.getLang() === 'en' ? 'Playing • ' : 'Играет • ')
       : (C.getLang() === 'en' ? 'Paused • ' : 'Пауза • ');
     const artistWithStatus = statusPrefix + track.artist;
 
-    const MC = window.MusicControls || (window.cordova && window.cordova.plugins && window.cordova.plugins.MusicControls);
-    if (MC) {
-      if (!mcReady) {
-        mcReady = true;
-        MC.subscribe(act => {
-          let msg = act;
-          try { msg = JSON.parse(act).message; } catch (e) {}
-          if (msg === 'music-controls-pause') { audio.pause(); updatePlayIcons(false); }
-          else if (msg === 'music-controls-play') { audio.play(); updatePlayIcons(true); }
-          else if (msg === 'music-controls-next') nextTrack();
-          else if (msg === 'music-controls-previous') prevTrack();
-          else if (msg === 'music-controls-destroy') { audio.pause(); updatePlayIcons(false); }
-        });
-        MC.listen();
-      }
+    if (window.MerayNativeNotif && window.MerayNativeNotif.update) {
       try {
-        MC.create({
-          track: track.title,
-          artist: artistWithStatus,
-          album: 'Meray',
-          cover: '',
-          isPlaying: isPlaying,
-          dismissable: false,
-          hasPrev: true,
-          hasNext: true,
-          hasClose: true,
-          ticker: 'Meray: ' + track.full,
-          playIcon: 'media_play',
-          pauseIcon: 'media_pause',
-          prevIcon: 'media_prev',
-          nextIcon: 'media_next',
-          closeIcon: 'media_close',
-          notificationIcon: 'notification'
-        }, () => {}, () => {});
-        MC.updateIsPlaying(isPlaying);
+        window.MerayNativeNotif.update(track.title, artistWithStatus, !!isPlaying);
       } catch (e) {}
     }
 
@@ -175,8 +146,7 @@
         navigator.mediaSession.metadata = new MediaMetadata({
           title: track.title,
           artist: artistWithStatus,
-          album: 'Meray',
-          artwork: imgCover ? [{ src: imgCover, sizes: '512x512', type: 'image/png' }] : []
+          album: 'Meray'
         });
         navigator.mediaSession.playbackState = isPlaying ? 'playing' : 'paused';
         navigator.mediaSession.setActionHandler('play', () => { audio.play(); updatePlayIcons(true); });
@@ -187,7 +157,6 @@
     }
   }
 
-  let favSet = new Set();
   let audioCtx = null, sourceNode = null, eqNodes = [];
   let dryGain = null, wetGain = null, delayNode = null, feedbackGain = null, reverbFilter = null;
   let fxState = { eqMode: 5, eqGains5: [0,0,0,0,0], eqGains10: [0,0,0,0,0,0,0,0,0,0], speed: 1.00, pitch: 0.00, linkPitch: true, revMix: 0, revDelay: 0.18, revDecay: 0.45 };
