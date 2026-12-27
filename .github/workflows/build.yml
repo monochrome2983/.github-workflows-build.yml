@@ -29,15 +29,15 @@ jobs:
           java-version: '21'
           distribution: 'temurin'
 
-      - name: Initialize Capacitor Android Project with Background Audio
+      - name: Initialize Capacitor Android Project with Native Storage & Notification
         run: |
           echo '{"name":"meray","version":"1.0.0"}' > package.json
-          npm install @capacitor/core @capacitor/cli @capacitor/android @capawesome-team/capacitor-android-foreground-service
+          npm install @capacitor/core @capacitor/cli @capacitor/android @capacitor/filesystem @capacitor/preferences capacitor-music-controls-plugin-v3
           npx cap init "Meray" "com.monochrome.meray" --web-dir www
           npx cap add android
           npx cap sync android
 
-      - name: Configure Android Permissions for Background Playback
+      - name: Configure Android Permissions
         run: |
           MANIFEST="android/app/src/main/AndroidManifest.xml"
           sed -i 's/<application/<uses-permission android:name="android.permission.FOREGROUND_SERVICE" \/>\n    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" \/>\n    <uses-permission android:name="android.permission.WAKE_LOCK" \/>\n    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" \/>\n    <application/' $MANIFEST
