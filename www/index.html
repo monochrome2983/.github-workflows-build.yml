@@ -59,10 +59,7 @@
     stroke-linejoin: round;
     display: block;
   }
-  svg.icon-fill {
-    fill: currentColor;
-    stroke: none;
-  }
+  svg.icon-fill { fill: currentColor; stroke: none; }
   .header {
     display: flex;
     align-items: center;
@@ -252,17 +249,8 @@
     opacity: var(--dim);
     z-index: -1;
   }
-  .fp-top {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-  }
-  .fp-art-wrap {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    margin: auto 0;
-  }
+  .fp-top { display: flex; align-items: center; justify-content: space-between; }
+  .fp-art-wrap { display: flex; align-items: center; justify-content: center; margin: auto 0; }
   .fp-art {
     width: 76vw;
     height: 76vw;
@@ -794,112 +782,207 @@
   let isShuffle = false;
   let isRepeat = false;
 
-  const DB_NAME = 'MerayAudioDatabase';
-  const DB_VER = 1;
-  let db = null;
-
-  function openDatabase() {
-    return new Promise((resolve, reject) => {
-      const req = indexedDB.open(DB_NAME, DB_VER);
-      req.onupgradeneeded = e => {
-        const d = e.target.result;
-        if (!d.objectStoreNames.contains('tracks')) d.createObjectStore('tracks', { keyPath: 'id' });
-        if (!d.objectStoreNames.contains('kv')) d.createObjectStore('kv');
-      };
-      req.onsuccess = e => { db = e.target.result; resolve(db); };
-      req.onerror = e => reject(e.target.error);
-    });
+  // ==========================================
+  // NATIVE CAPACITOR STORAGE (Filesystem + Preferences)
+  // ==========================================
+  function getCapPlugin(name) {
+    return (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins[name]) || null;
   }
 
-  function dbPutTrack(record) {
-    if (!db) return;
-    const tx = db.transaction('tracks', 'readwrite');
-    tx.objectStore('tracks').put(record);
-  }
-
-  function dbDeleteTrack(id) {
-    if (!db) return;
-    const tx = db.transaction('tracks', 'readwrite');
-    tx.objectStore('tracks').delete(id);
-  }
-
-  function dbSetKV(key, val) {
-    try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {}
-    if (!db) return;
-    try {
-      const tx = db.transaction('kv', 'readwrite');
-      tx.objectStore('kv').put(val, key);
-    } catch (e) {}
-  }
-
-  function dbGetKV(key, fallback) {
-    return new Promise(resolve => {
-      if (!db) {
-        try {
-          const ls = JSON.parse(localStorage.getItem(key));
-          return resolve(ls !== null ? ls : fallback);
-        } catch (e) { return resolve(fallback); }
-      }
-      const tx = db.transaction('kv', 'readonly');
-      const req = tx.objectStore('kv').get(key);
-      req.onsuccess = () => resolve(req.result !== undefined ? req.result : fallback);
-      req.onerror = () => resolve(fallback);
-    });
-  }
-
-  function dbGetAllTracks() {
-    return new Promise(resolve => {
-      if (!db) return resolve([]);
-      const tx = db.transaction('tracks', 'readonly');
-      const req = tx.objectStore('tracks').getAll();
-      req.onsuccess = () => resolve(req.result || []);
-      req.onerror = () => resolve([]);
-    });
-  }
-
-  async function startAndroidForegroundService(title, artist) {
-    try {
-      if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.ForegroundService) {
-        await window.Capacitor.Plugins.ForegroundService.startForegroundService({
-          id: 101,
-          title: title || 'Meray',
-          body: artist || 'Воспроизведение музыки',
-          smallIcon: 'ic_launcher',
-          silent: true
+  async function saveKV(key, val) {
+    const json = JSON.stringify(val);
+    try { localStorage.setItem(key, json); } catch (e) {}
+    const Prefs = getCapPlugin('Preferences');
+    if (Prefs) {
+      try { await Prefs.set({ key: key, value: json }); } catch (e) {}
+    }
+    const FS = getCapPlugin('Filesystem');
+    if (FS) {
+      try {
+        await FS.writeFile({
+          path: 'meray_kv_' + key + '.json',
+          data: json,
+          directory: 'DATA',
+          encoding: 'utf8'
         });
-      }
+      } catch (e) {}
+    }
+  }
+
+  async function loadKV(key, fallback) {
+    const Prefs = getCapPlugin('Preferences');
+    if (Prefs) {
+      try {
+        const res = await Prefs.get({ key: key });
+        if (res && res.value) return JSON.parse(res.value);
+      } catch (e) {}
+    }
+    const FS = getCapPlugin('Filesystem');
+    if (FS) {
+      try {
+        const res = await FS.readFile({
+          path: 'meray_kv_' + key + '.json',
+          directory: 'DATA',
+          encoding: 'utf8'
+        });
+        if (res && res.data) return JSON.parse(res.data);
+      } catch (e) {}
+    }
+    try {
+      const ls = localStorage.getItem(key);
+      if (ls) return JSON.parse(ls);
+    } catch (e) {}
+    return fallback;
+  }
+
+  function fileToBase64(blob) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const res = reader.result;
+        const idx = res.indexOf(',');
+        resolve(idx >= 0 ? res.slice(idx + 1) : res);
+      };
+      reader.onerror = reject;
+      reader.readAsDataURL(blob);
+    });
+  }
+
+  async function saveAudioFileNative(id, file) {
+    const FS = getCapPlugin('Filesystem');
+    if (!FS || !window.Capacitor || !window.Capacitor.convertFileSrc) {
+      return URL.createObjectURL(file);
+    }
+    try {
+      const base64 = await fileToBase64(file);
+      const fileName = 'audio_' + id + '.bin';
+      const written = await FS.writeFile({
+        path: fileName,
+        data: base64,
+        directory: 'DATA'
+      });
+      return window.Capacitor.convertFileSrc(written.uri);
+    } catch (e) {
+      return URL.createObjectURL(file);
+    }
+  }
+
+  async function resolveAudioUrlNative(id) {
+    const FS = getCapPlugin('Filesystem');
+    if (!FS || !window.Capacitor || !window.Capacitor.convertFileSrc) return '';
+    try {
+      const res = await FS.getUri({
+        path: 'audio_' + id + '.bin',
+        directory: 'DATA'
+      });
+      return window.Capacitor.convertFileSrc(res.uri);
+    } catch (e) {
+      return '';
+    }
+  }
+
+  async function deleteAudioFileNative(id) {
+    const FS = getCapPlugin('Filesystem');
+    if (!FS) return;
+    try {
+      await FS.deleteFile({ path: 'audio_' + id + '.bin', directory: 'DATA' });
     } catch (e) {}
   }
 
-  function updateSystemMediaNotification(track, isPlaying) {
-    if ('mediaSession' in navigator && track) {
-      const artwork = track.cover ? [{ src: track.cover, sizes: '512x512', type: 'image/png' }] : [];
-      navigator.mediaSession.metadata = new MediaMetadata({
-        title: track.title,
-        artist: track.artist,
-        album: 'Meray',
-        artwork: artwork
-      });
-      navigator.mediaSession.playbackState = isPlaying ? 'playing' : 'paused';
+  function persistTrackIndex() {
+    const metaList = tracks.map(t => ({
+      id: t.id,
+      full: t.full,
+      title: t.title,
+      artist: t.artist,
+      cover: t.cover || ''
+    }));
+    saveKV('meray_tracks_meta_v3', metaList);
+  }
 
-      navigator.mediaSession.setActionHandler('play', () => {
-        audio.play();
-        updatePlayIcons(true);
-        startAndroidForegroundService(track.title, track.artist);
-      });
-      navigator.mediaSession.setActionHandler('pause', () => {
+  // ==========================================
+  // NATIVE ANDROID MEDIA NOTIFICATION (MusicControls)
+  // ==========================================
+  let musicControlsReady = false;
+
+  function initNativeMusicControls() {
+    if (musicControlsReady) return;
+    const MC = window.MusicControls || (window.cordova && window.cordova.plugins && window.cordova.plugins.MusicControls);
+    if (!MC) return;
+    musicControlsReady = true;
+
+    MC.subscribe(action => {
+      let msg = action;
+      try { msg = JSON.parse(action).message; } catch (e) {}
+      if (msg === 'music-controls-pause') {
         audio.pause();
         updatePlayIcons(false);
-      });
-      navigator.mediaSession.setActionHandler('previoustrack', prevTrack);
-      navigator.mediaSession.setActionHandler('nexttrack', nextTrack);
-      navigator.mediaSession.setActionHandler('seekto', details => {
-        if (details.seekTime !== undefined && isFinite(audio.duration)) audio.currentTime = details.seekTime;
-      });
-    }
-    if (isPlaying && track) startAndroidForegroundService(track.title, track.artist);
+      } else if (msg === 'music-controls-play') {
+        audio.play();
+        updatePlayIcons(true);
+      } else if (msg === 'music-controls-next') {
+        nextTrack();
+      } else if (msg === 'music-controls-previous') {
+        prevTrack();
+      } else if (msg === 'music-controls-destroy') {
+        audio.pause();
+        updatePlayIcons(false);
+      }
+    });
+    MC.listen();
   }
 
+  function updateSystemNotification(track, isPlaying) {
+    if (!track) return;
+
+    // 1. Native Android Notification via MusicControls
+    const MC = window.MusicControls || (window.cordova && window.cordova.plugins && window.cordova.plugins.MusicControls);
+    if (MC) {
+      initNativeMusicControls();
+      try {
+        MC.create({
+          track: track.title,
+          artist: track.artist,
+          album: 'Meray',
+          cover: track.cover || '',
+          isPlaying: isPlaying,
+          dismissable: false,
+          hasPrev: true,
+          hasNext: true,
+          hasClose: true,
+          ticker: 'Meray: ' + track.full,
+          playIcon: 'media_play',
+          pauseIcon: 'media_pause',
+          prevIcon: 'media_prev',
+          nextIcon: 'media_next',
+          closeIcon: 'media_close',
+          notificationIcon: 'notification'
+        }, () => {}, () => {});
+        MC.updateIsPlaying(isPlaying);
+      } catch (e) {}
+    }
+
+    // 2. Standard MediaSession API fallback
+    if ('mediaSession' in navigator) {
+      try {
+        navigator.mediaSession.metadata = new MediaMetadata({
+          title: track.title,
+          artist: track.artist,
+          album: 'Meray',
+          artwork: track.cover ? [{ src: track.cover, sizes: '512x512', type: 'image/png' }] : []
+        });
+        navigator.mediaSession.playbackState = isPlaying ? 'playing' : 'paused';
+        navigator.mediaSession.setActionHandler('play', () => { audio.play(); updatePlayIcons(true); });
+        navigator.mediaSession.setActionHandler('pause', () => { audio.pause(); updatePlayIcons(false); });
+        navigator.mediaSession.setActionHandler('previoustrack', prevTrack);
+        navigator.mediaSession.setActionHandler('nexttrack', nextTrack);
+      } catch (e) {}
+    }
+  }
+
+  // ==========================================
+  // AUDIO ENGINE (EQ, SPEED/PITCH, REVERB)
+  // ==========================================
   let favSet = new Set();
   let audioCtx = null, sourceNode = null, eqNodes = [];
   let dryGain = null, wetGain = null, delayNode = null, feedbackGain = null, reverbFilter = null;
@@ -919,7 +1002,7 @@
   const FREQS_5 = [60, 230, 910, 3600, 14000];
   const FREQS_10 = [32, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
 
-  function saveFxState() { dbSetKV('meray_fx_v2', fxState); }
+  function saveFxState() { saveKV('meray_fx_v3', fxState); }
 
   function initAudioEngine() {
     if (audioCtx) return;
@@ -1076,18 +1159,25 @@
     return { artist: 'Неизвестный исполнитель', title: clean, full: clean };
   }
 
-  document.getElementById('files-input').onchange = e => {
+  document.getElementById('files-input').onchange = async e => {
     const files = Array.from(e.target.files).filter(f => f.type.startsWith('audio/') || /\.(mp3|wav|ogg|flac|m4a|aac|opus)$/i.test(f.name));
     if (!files.length) return;
 
-    files.forEach(file => {
+    for (const file of files) {
       const parsed = parseTrackName(file.name);
       const id = 'trk_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
-      const item = { id: id, full: parsed.full, title: parsed.title, artist: parsed.artist, blob: file, url: URL.createObjectURL(file), cover: '' };
-      tracks.push(item);
-      dbPutTrack({ id: item.id, full: item.full, title: item.title, artist: item.artist, blob: file, cover: '' });
-    });
+      const playableUrl = await saveAudioFileNative(id, file);
+      tracks.push({
+        id: id,
+        full: parsed.full,
+        title: parsed.title,
+        artist: parsed.artist,
+        url: playableUrl,
+        cover: ''
+      });
+    }
 
+    persistTrackIndex();
     renderTrackList();
     if (currentIndex === -1 && tracks.length > 0) playTrack(0);
     e.target.value = '';
@@ -1122,10 +1212,11 @@
       delBtn.textContent = '✕';
       delBtn.onclick = ev => {
         ev.stopPropagation();
-        dbDeleteTrack(t.id);
+        deleteAudioFileNative(t.id);
         favSet.delete(t.id);
-        dbSetKV('meray_favs_v2', Array.from(favSet));
+        saveKV('meray_favs_v3', Array.from(favSet));
         tracks.splice(idx, 1);
+        persistTrackIndex();
         if (currentIndex === idx) { audio.pause(); currentIndex = -1; document.getElementById('mini-title').textContent = 'Нет активного трека'; }
         else if (currentIndex > idx) currentIndex--;
         renderTrackList();
@@ -1146,7 +1237,7 @@
   function updatePlayIcons(isPlaying) {
     const icon = document.getElementById('fp-play-icon');
     icon.innerHTML = isPlaying ? '<path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"></path>' : '<path d="M8 5v14l11-7z"></path>';
-    if (currentIndex >= 0) updateSystemMediaNotification(tracks[currentIndex], isPlaying);
+    if (currentIndex >= 0) updateSystemNotification(tracks[currentIndex], isPlaying);
   }
 
   function updateFavButton() {
@@ -1182,7 +1273,7 @@
     updateFavButton();
     updateCoverUI();
     renderTrackList();
-    dbSetKV('meray_last_track_id', t.id);
+    saveKV('meray_last_track_v3', t.id);
   }
 
   function togglePlay() {
@@ -1218,7 +1309,7 @@
     if (currentIndex < 0) return;
     const id = tracks[currentIndex].id;
     if (favSet.has(id)) favSet.delete(id); else favSet.add(id);
-    dbSetKV('meray_favs_v2', Array.from(favSet));
+    saveKV('meray_favs_v3', Array.from(favSet));
     updateFavButton();
     renderTrackList();
   };
@@ -1230,9 +1321,9 @@
     r.onload = ev => {
       const t = tracks[currentIndex];
       t.cover = ev.target.result;
-      dbPutTrack({ id: t.id, full: t.full, title: t.title, artist: t.artist, blob: t.blob, cover: t.cover });
+      persistTrackIndex();
       updateCoverUI();
-      updateSystemMediaNotification(t, !audio.paused);
+      updateSystemNotification(t, !audio.paused);
     };
     r.readAsDataURL(f);
   };
@@ -1273,7 +1364,7 @@
     };
   });
 
-  const THEME_KEY = 'meray_theme_v2';
+  const THEME_KEY = 'meray_theme_v3';
   const defaultTheme = { bg: '#0c0d12', panel: '#161822', accent: '#ffffff', text: '#f4f5f8', glow: 18, glowOp: 0.35, blur: 12, dim: 0.60, wallpaper: '' };
   let currentTheme = { ...defaultTheme };
 
@@ -1308,7 +1399,7 @@
     const w1 = document.getElementById('wallpaper-layer'), w2 = document.getElementById('fp-bg-clone');
     const urlVal = th.wallpaper ? `url(${th.wallpaper})` : 'none';
     w1.style.backgroundImage = urlVal; w2.style.backgroundImage = urlVal;
-    if (shouldSave) dbSetKV(THEME_KEY, th);
+    if (shouldSave) saveKV(THEME_KEY, th);
   }
 
   ['col-bg', 'col-panel', 'col-accent', 'col-text'].forEach(id => {
@@ -1330,26 +1421,36 @@
   document.getElementById('reset-theme-btn').onclick = () => { currentTheme = { ...defaultTheme }; applyTheme(currentTheme, true); };
 
   async function bootstrap() {
-    try { await openDatabase(); } catch (e) {}
-    const savedTheme = await dbGetKV(THEME_KEY, defaultTheme);
+    const savedTheme = await loadKV(THEME_KEY, defaultTheme);
     currentTheme = { ...defaultTheme, ...savedTheme };
     applyTheme(currentTheme, false);
 
-    const savedFavs = await dbGetKV('meray_favs_v2', []);
+    const savedFavs = await loadKV('meray_favs_v3', []);
     favSet = new Set(savedFavs);
 
-    const savedFx = await dbGetKV('meray_fx_v2', fxState);
+    const savedFx = await loadKV('meray_fx_v3', fxState);
     fxState = { ...fxState, ...savedFx };
     speedSlider.value = fxState.speed; pitchSlider.value = fxState.pitch; linkPitchChk.checked = fxState.linkPitch;
     revMix.value = fxState.revMix; revDelay.value = fxState.revDelay; revDecay.value = fxState.revDecay;
     renderEqUI(); updateSpeedPitch(false); updateReverb(false);
 
-    const storedTracks = await dbGetAllTracks();
-    tracks = storedTracks.map(rec => ({
-      id: rec.id, full: rec.full, title: rec.title, artist: rec.artist, blob: rec.blob, url: URL.createObjectURL(rec.blob), cover: rec.cover || ''
-    }));
+    const metaList = await loadKV('meray_tracks_meta_v3', []);
+    tracks = [];
+    for (const meta of metaList) {
+      const url = await resolveAudioUrlNative(meta.id);
+      if (url) {
+        tracks.push({
+          id: meta.id,
+          full: meta.full,
+          title: meta.title,
+          artist: meta.artist,
+          url: url,
+          cover: meta.cover || ''
+        });
+      }
+    }
 
-    const lastTrackId = await dbGetKV('meray_last_track_id', null);
+    const lastTrackId = await loadKV('meray_last_track_v3', null);
     if (lastTrackId) {
       const foundIdx = tracks.findIndex(t => t.id === lastTrackId);
       if (foundIdx >= 0) {
